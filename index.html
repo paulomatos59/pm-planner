@@ -1734,7 +1734,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.42</div>
+      <div class="sidebar-version">v1.11.43</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4756,7 +4756,10 @@ const renderers = {
       const todayList     = open.filter(t => isTaskActiveOn(t, today) && !['timeoff','corporate'].includes(t.taskType));
       const weekList      = open.filter(t => t.dueDate >= monStr && t.dueDate <= sunStr);
       const blockedList   = open.filter(t => t.status === 'Blocked');
-      const openFus       = followups.filter(f => f.status === 'Open' || f.status === 'In Progress');
+      const _fuPriOrd = { High: 0, Medium: 1, Low: 2 };
+      const openFus       = followups
+        .filter(f => f.status === 'Open' || f.status === 'In Progress')
+        .sort((a, b) => (_fuPriOrd[a.priority] ?? 1) - (_fuPriOrd[b.priority] ?? 1));
       const overdueFus    = openFus.filter(f => f.dueDate && f.dueDate < today);
       const doneThisWeek  = tasks.filter(t => { if (t.status !== 'Done') return false; const ts = t.completedAt || t.updatedAt; return ts && ts.slice(0,10) >= monStr; });
       // Planned (all, incl. done) & done counts for today and this week
@@ -5145,7 +5148,7 @@ const renderers = {
                   const fuProjNames = fuProjIds.map(pid => { const p = projects.find(x => x.id === pid); return p ? esc(p.name) : ''; }).filter(Boolean).join(', ');
                   const linkedTask = f.taskId ? tasks.find(t => t.id === f.taskId) : null;
                   const isOd = f.dueDate && f.dueDate < today;
-                  const dotColor = f.status === 'In Progress' ? '#f59e0b' : '#2563eb';
+                  const dotColor = f.priority === 'High' ? '#ef4444' : f.priority === 'Low' ? '#10b981' : '#f59e0b';
                   const metaLine = [
                     fuProjNames ? fuProjNames+(linkedTask?' · 🔗 '+esc(linkedTask.title):'') : (linkedTask ? '🔗 '+esc(linkedTask.title) : ''),
                     f.dueDate ? '<span class="summary-task-due'+(isOd?' od':'')+'" style="font-size:11px">'+formatDue(f.dueDate)+'</span>' : ''
