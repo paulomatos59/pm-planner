@@ -1734,7 +1734,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.48</div>
+      <div class="sidebar-version">v1.11.49</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -1927,7 +1927,7 @@
           <div id="workFields">
             <div class="form-group">
               <label class="form-label">Status</label>
-              <select class="form-select" id="taskStatus">
+              <select class="form-select" id="taskStatus" onchange="scheduleDraftSave('task')">
                 <option value="Todo">To Do</option>
                 <option value="In Progress">In Progress</option>
                 <option value="Done">Done</option>
@@ -1937,7 +1937,7 @@
             </div>
             <div class="form-group" id="taskPriorityGroup">
               <label class="form-label">Priority</label>
-              <select class="form-select" id="taskPriority">
+              <select class="form-select" id="taskPriority" onchange="scheduleDraftSave('task')">
                 <option value="High">🔴 High</option>
                 <option value="Medium" selected>🟡 Medium</option>
                 <option value="Low">🟢 Low</option>
@@ -1945,7 +1945,7 @@
             </div>
             <div class="form-group">
               <label class="form-label">Category</label>
-              <select class="form-select" id="taskCategory">
+              <select class="form-select" id="taskCategory" onchange="scheduleDraftSave('task')">
                 <option value="Project">🚀 Project</option>
                 <option value="Meeting">🤝 Meeting</option>
                 <option value="Admin">⚙️ Admin</option>
@@ -1962,11 +1962,11 @@
           <!-- Dates -->
           <div class="form-group">
             <label class="form-label" id="startDateLabel">Start Date</label>
-            <input type="date" class="form-input" id="taskStartDate" onchange="validateTaskDates('start')">
+            <input type="date" class="form-input" id="taskStartDate" onchange="validateTaskDates('start');scheduleDraftSave('task')">
           </div>
           <div class="form-group">
             <label class="form-label" id="dueDateLabel">Due Date</label>
-            <input type="date" class="form-input" id="taskDueDate" onchange="validateTaskDates('due')">
+            <input type="date" class="form-input" id="taskDueDate" onchange="validateTaskDates('due');scheduleDraftSave('task')">
           </div>
           <div id="taskDateError" style="display:none;color:var(--danger);font-size:12px;margin-top:-8px;margin-bottom:8px">
             ⚠ Start date cannot be after the due date.
@@ -1980,7 +1980,7 @@
             </div>
             <div class="form-group">
               <label class="form-label">Est. Hours</label>
-              <input type="number" class="form-input" id="taskHours" placeholder="0.5" min="0.25" step="0.25">
+              <input type="number" class="form-input" id="taskHours" placeholder="0.5" min="0.25" step="0.25" oninput="scheduleDraftSave('task')">
             </div>
           </div>
 
@@ -2229,7 +2229,7 @@
 
           <div class="form-group">
             <label class="form-label">Status</label>
-            <select class="form-select" id="commStatus">
+            <select class="form-select" id="commStatus" onchange="scheduleDraftSave('comm')">
               <option value="Planned">📅 Planned</option>
               <option value="Done">✅ Done</option>
             </select>
@@ -2248,7 +2248,7 @@
           <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:10px">
             <div class="form-group">
               <label class="form-label">Date</label>
-              <input type="date" class="form-input" id="commDate">
+              <input type="date" class="form-input" id="commDate" onchange="scheduleDraftSave('comm')">
             </div>
             <div class="form-group">
               <label class="form-label">Start time</label>
@@ -2264,14 +2264,14 @@
           <div class="form-group" style="position:relative">
             <label class="form-label">Organizer / Sent by</label>
             <input type="text" class="form-input" id="commOrganizer" placeholder="e.g. Alice" autocomplete="off"
-                   oninput="contactAutocomplete(this)" onfocus="contactAutocomplete(this)" onblur="hideContactSuggest('commOrganizerSuggest')">
+                   oninput="contactAutocomplete(this);scheduleDraftSave('comm')" onfocus="contactAutocomplete(this)" onblur="hideContactSuggest('commOrganizerSuggest')">
             <div class="contact-suggest hidden" id="commOrganizerSuggest" data-input="commOrganizer" data-multi="0"></div>
           </div>
 
           <div class="form-group" style="position:relative">
             <label class="form-label">Participants</label>
             <input type="text" class="form-input" id="commParticipants" placeholder="e.g. Alice, Bob" autocomplete="off"
-                   oninput="contactAutocomplete(this)" onfocus="contactAutocomplete(this)" onblur="hideContactSuggest('commParticipantsSuggest')">
+                   oninput="contactAutocomplete(this);scheduleDraftSave('comm')" onfocus="contactAutocomplete(this)" onblur="hideContactSuggest('commParticipantsSuggest')">
             <div class="contact-suggest hidden" id="commParticipantsSuggest" data-input="commParticipants" data-multi="1"></div>
           </div>
 
@@ -2729,7 +2729,7 @@
 
           <div class="form-group">
             <label class="form-label">Priority</label>
-            <select class="form-select" id="followupPriority">
+            <select class="form-select" id="followupPriority" onchange="scheduleDraftSave('followup')">
               <option value="High">🔴 High</option>
               <option value="Medium" selected>🟡 Medium</option>
               <option value="Low">🟢 Low</option>
@@ -2738,7 +2738,7 @@
 
           <div class="form-group">
             <label class="form-label">Status</label>
-            <select class="form-select" id="followupStatus">
+            <select class="form-select" id="followupStatus" onchange="scheduleDraftSave('followup')">
               <option value="Open">🟡 Open</option>
               <option value="In Progress">🔄 In Progress</option>
               <option value="Resolved">✅ Resolved</option>
@@ -11685,7 +11685,7 @@ const renderers = {
       let data = null;
       if (type === 'task') {
         data = {
-          _id:  document.getElementById('taskId').value || null,
+          _id:  document.getElementById('taskId').value || null,  // null = new record
           title:          document.getElementById('taskTitle').value,
           description:    document.getElementById('taskDesc').innerHTML,
           category:       document.getElementById('taskCategory').value,
@@ -11698,11 +11698,9 @@ const renderers = {
           projectIds:     mppGetIds('taskProjPicker'),
         };
       } else if (type === 'comm') {
-        // commId is pre-generated even for new comms (so an added task can link to it
-        // before the comm itself is saved) — only treat it as "existing" if it's actually saved.
         const commIdVal = document.getElementById('commId').value || null;
         data = {
-          _id:          (commIdVal && comms.some(c => c.id === commIdVal)) ? commIdVal : null,
+          _id:          commIdVal,
           title:        document.getElementById('commTitle').value,
           notes:        document.getElementById('commDesc').innerHTML,
           date:         document.getElementById('commDate').value,
@@ -11710,13 +11708,16 @@ const renderers = {
           endTime:      document.getElementById('commEndTime').value,
           organizer:    document.getElementById('commOrganizer').value,
           participants: document.getElementById('commParticipants').value,
+          status:       document.getElementById('commStatus').value,
         };
       } else if (type === 'followup') {
         data = {
-          _id:   document.getElementById('followupId').value || null,
-          topic: document.getElementById('followupTopic').value,
-          notes: document.getElementById('followupNotes').innerHTML,
-          status: document.getElementById('followupStatus').value,
+          _id:      document.getElementById('followupId').value || null,
+          topic:    document.getElementById('followupTopic').value,
+          notes:    document.getElementById('followupNotes').innerHTML,
+          status:   document.getElementById('followupStatus').value,
+          priority: document.getElementById('followupPriority').value,
+          dueDate:  document.getElementById('followupDueDate').value,
         };
       } else if (type === 'note') {
         data = {
@@ -11728,7 +11729,7 @@ const renderers = {
       if (!data) return;
       data._ts = Date.now();
       localStorage.setItem('dp_draft_' + type, JSON.stringify(data));
-      _showDraftBadge(type, '✓ Draft saved');
+      _showDraftBadge(type, data._id ? '✓ Auto-saved' : '✓ Draft saved');
     }
 
     function _clearDraft(type) {
@@ -11746,14 +11747,14 @@ const renderers = {
     }
 
     function _checkAndRestoreDraft(type, currentId) {
-      // Only restore for new records (avoid overwriting saved data)
-      if (currentId) return;
       try {
         const raw = localStorage.getItem('dp_draft_' + type);
         if (!raw) return;
         const d = JSON.parse(raw);
-        // Must be a draft for a new record and < 24h old
-        if (d._id !== null || !d._ts || Date.now() - d._ts > 86400000) return;
+        if (!d._ts || Date.now() - d._ts > 86400000) return; // older than 24h
+        // New record: draft must also be for a new record
+        // Existing record: draft must match this record's ID
+        if (currentId ? d._id !== currentId : d._id !== null) return;
 
         if (type === 'task') {
           if (d.title) document.getElementById('taskTitle').value = d.title;
@@ -11765,16 +11766,20 @@ const renderers = {
           if (d.status)    document.getElementById('taskStatus').value    = d.status;
           if (d.estimatedHours) document.getElementById('taskHours').value = d.estimatedHours;
         } else if (type === 'comm') {
-          if (d.title)    document.getElementById('commTitle').value = d.title;
-          if (d.notes)    document.getElementById('commDesc').innerHTML = d.notes;
-          if (d.startTime) { document.getElementById('commStartTime').innerHTML = buildTimeOptions(d.startTime); }
-          if (d.endTime)   { document.getElementById('commEndTime').innerHTML   = buildTimeOptions(d.endTime);   }
+          if (d.title)        document.getElementById('commTitle').value = d.title;
+          if (d.notes)        document.getElementById('commDesc').innerHTML = d.notes;
+          if (d.startTime)  { document.getElementById('commStartTime').innerHTML = buildTimeOptions(d.startTime); }
+          if (d.endTime)    { document.getElementById('commEndTime').innerHTML   = buildTimeOptions(d.endTime);   }
           if (d.organizer)    document.getElementById('commOrganizer').value    = d.organizer;
           if (d.participants) document.getElementById('commParticipants').value = d.participants;
+          if (d.status)       document.getElementById('commStatus').value       = d.status;
+          if (d.date)         document.getElementById('commDate').value         = d.date;
         } else if (type === 'followup') {
-          if (d.topic) document.getElementById('followupTopic').value = d.topic;
-          if (d.notes) document.getElementById('followupNotes').innerHTML = d.notes;
-          if (d.status) document.getElementById('followupStatus').value = d.status;
+          if (d.topic)    document.getElementById('followupTopic').value    = d.topic;
+          if (d.notes)    document.getElementById('followupNotes').innerHTML = d.notes;
+          if (d.status)   document.getElementById('followupStatus').value   = d.status;
+          if (d.priority) document.getElementById('followupPriority').value = d.priority;
+          if (d.dueDate)  document.getElementById('followupDueDate').value  = d.dueDate;
         } else if (type === 'note') {
           if (d.title)   document.getElementById('noteTitle').value      = d.title;
           if (d.content) document.getElementById('noteContent').innerHTML = d.content;
