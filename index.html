@@ -1734,7 +1734,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.47</div>
+      <div class="sidebar-version">v1.11.48</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4938,12 +4938,12 @@ const renderers = {
             commId: c.id, occDate: today, type,
             title: `${c.title} ${type==='pre'?'Pre Meeting':'Followup Meeting'}`,
             commName: c.title,
-            done: !!(state[today]?.[type])
+            status: _atStatus(state[today]?.[type])
           });
         });
       });
-      const autoTasksActive = autoTasksToday.filter(a => !a.done);
-      const autoTasksDone   = autoTasksToday.filter(a =>  a.done);
+      const autoTasksActive = autoTasksToday.filter(a => a.status !== 'Done');
+      const autoTasksDone   = autoTasksToday.filter(a => a.status === 'Done');
 
       const _taskStStyle = {
         'Todo':        { c:'#6b7280', bg:'#f9fafb', b:'#d1d5db' },
@@ -5011,14 +5011,20 @@ const renderers = {
 
       function _autoTaskRowHtml(at) {
         const icon = at.type === 'pre' ? '📋' : '📝';
-        const dot  = at.done ? '#10b981' : '#6366f1';
-        return '<div class="summary-task-item" onclick="toggleAutoTaskFromSummary(\'' + at.commId + '\',\'' + at.occDate + '\',\'' + at.type + '\')" title="' + esc(at.title) + '" style="cursor:pointer">'
-          + '<div class="s-task-dot" style="background:' + dot + ';opacity:' + (at.done ? '.45' : '1') + '"></div>'
-          + '<div style="flex:1;min-width:0">'
-          + '<div class="summary-task-title ' + (at.done ? 'done-title' : '') + '">' + icon + ' ' + esc(at.title) + '</div>'
+        const isDone = at.status === 'Done';
+        const ss   = _taskStStyle[at.status] || _taskStStyle['Todo'];
+        const opts = ['Todo','In Progress','Done','Delayed','Blocked'].map(s =>
+          '<option value="'+s+'" '+(s===at.status?'selected':'')+'>'+s+'</option>'
+        ).join('');
+        return '<div class="summary-task-item" title="' + esc(at.title) + '">'
+          + '<div class="s-task-dot" style="background:#6366f1;opacity:' + (isDone ? '.4' : '1') + '"></div>'
+          + '<div style="flex:1;min-width:0;cursor:pointer" onclick="openCommModal(\'' + at.commId + '\')">'
+          + '<div class="summary-task-title ' + (isDone ? 'done-title' : '') + '">' + icon + ' ' + esc(at.title) + '</div>'
           + '<div style="font-size:11px;color:var(--text-muted);margin-top:1px">📅 ' + esc(at.commName) + '</div>'
           + '</div>'
-          + '<span style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:10px;flex-shrink:0;' + (at.done ? 'background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0' : 'background:#eef2ff;color:#4f46e5;border:1px solid #c7d2fe') + '">' + (at.done ? 'Done' : 'Todo') + '</span>'
+          + '<select onclick="event.stopPropagation()" onchange="event.stopPropagation();setAutoTaskStatus(\'' + at.commId + '\',\'' + at.occDate + '\',\'' + at.type + '\',this.value)"'
+          + ' style="font-size:10px;font-weight:700;padding:2px 4px;border-radius:4px;cursor:pointer;border:1px solid '+ss.b+';color:'+ss.c+';background:'+ss.bg+'">'
+          + opts + '</select>'
           + '</div>';
       }
 
@@ -10731,6 +10737,24 @@ const renderers = {
     }
 
     /* ── Auto Tasks (Pre Meeting / Followup Meeting) ── */
+    // Normalize stored value: old booleans → status strings
+    function _atStatus(val) {
+      if (val === true)  return 'Done';
+      if (!val || val === false) return 'Todo';
+      return val; // already a string like 'In Progress'
+    }
+
+    function setAutoTaskStatus(commId, occDate, type, status) {
+      const c = comms.find(x => x.id === commId);
+      if (!c) return;
+      if (!c.autoTaskState)          c.autoTaskState = {};
+      if (!c.autoTaskState[occDate]) c.autoTaskState[occDate] = {};
+      c.autoTaskState[occDate][type] = status;
+      persistComms();
+      if (editingCommId === commId) renderAutoTasks();
+      else showView(currentView);
+    }
+
     function switchAutoTaskTab(tab) {
       _autoTaskTab = tab;
       document.getElementById('autoTaskTabUpcoming')?.classList.toggle('active', tab === 'upcoming');
@@ -10786,17 +10810,30 @@ const renderers = {
 
       // Overall progress label (all dates, not filtered)
       const total = allDates.length * 2;
-      const done  = allDates.reduce((n, d) => n + (state[d]?.pre ? 1 : 0) + (state[d]?.followup ? 1 : 0), 0);
+      const done  = allDates.reduce((n, d) => n + (_atStatus(state[d]?.pre)==='Done'?1:0) + (_atStatus(state[d]?.followup)==='Done'?1:0), 0);
       if (label) label.textContent = total ? `${done}/${total}` : '';
 
+      const _atSts = ['Todo','In Progress','Done','Delayed','Blocked'];
+      const _atStStyle = {
+        'Todo':        { c:'#6b7280', bg:'#f9fafb', b:'#d1d5db' },
+        'In Progress': { c:'#2563eb', bg:'#eff6ff', b:'#93c5fd' },
+        'Done':        { c:'#16a34a', bg:'#f0fdf4', b:'#86efac' },
+        'Delayed':     { c:'#d97706', bg:'#fffbeb', b:'#fcd34d' },
+        'Blocked':     { c:'#dc2626', bg:'#fef2f2', b:'#fca5a5' },
+      };
       const renderRow = (occDate, type) => {
-        const isDone = !!state[occDate]?.[type];
+        const st     = _atStatus(state[occDate]?.[type]);
+        const isDone = st === 'Done';
         const name   = type === 'pre' ? preName : fuName;
         const icon   = type === 'pre' ? '📋' : '📝';
+        const ss     = _atStStyle[st] || _atStStyle['Todo'];
+        const opts   = _atSts.map(s => `<option value="${s}"${s===st?' selected':''}>${s}</option>`).join('');
         return `<div class="subtask-item-modal" style="background:rgba(99,102,241,0.04);border-radius:6px;margin-bottom:3px;padding:5px 8px">
           <div class="task-checkbox ${isDone ? 'checked' : ''}" style="width:17px;height:17px;flex-shrink:0"
                onclick="toggleAutoTask('${occDate}','${type}')"></div>
-          <span class="subtask-modal-title ${isDone ? 'done-title' : ''}" style="font-size:12.5px">${icon} ${esc(name)}</span>
+          <span class="subtask-modal-title ${isDone ? 'done-title' : ''}" style="font-size:12.5px;flex:1;min-width:0">${icon} ${esc(name)}</span>
+          <select onclick="event.stopPropagation()" onchange="event.stopPropagation();setAutoTaskStatus('${editingCommId}','${occDate}','${type}',this.value)"
+            style="font-size:10px;font-weight:700;padding:2px 4px;border-radius:4px;cursor:pointer;border:1px solid ${ss.b};color:${ss.c};background:${ss.bg};flex-shrink:0">${opts}</select>
         </div>`;
       };
 
@@ -10808,7 +10845,7 @@ const renderers = {
       if (isRecurring) {
         list.innerHTML = dates.map(d => {
           const dLabel = new Date(d + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-          const dDone  = (state[d]?.pre ? 1 : 0) + (state[d]?.followup ? 1 : 0);
+          const dDone  = (_atStatus(state[d]?.pre)==='Done'?1:0) + (_atStatus(state[d]?.followup)==='Done'?1:0);
           return `<div style="margin-bottom:10px">
             <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);padding:4px 0 3px;display:flex;align-items:center;gap:6px">
               <span>${dLabel}</span>
@@ -10827,7 +10864,8 @@ const renderers = {
       if (!c) return;
       if (!c.autoTaskState)          c.autoTaskState = {};
       if (!c.autoTaskState[occDate]) c.autoTaskState[occDate] = {};
-      c.autoTaskState[occDate][type] = !c.autoTaskState[occDate][type];
+      const cur = _atStatus(c.autoTaskState[occDate][type]);
+      c.autoTaskState[occDate][type] = cur === 'Done' ? 'Todo' : 'Done';
       persistComms();
       renderAutoTasks();
     }
@@ -10837,9 +10875,10 @@ const renderers = {
       if (!c) return;
       if (!c.autoTaskState)          c.autoTaskState = {};
       if (!c.autoTaskState[occDate]) c.autoTaskState[occDate] = {};
-      c.autoTaskState[occDate][type] = !c.autoTaskState[occDate][type];
+      const cur = _atStatus(c.autoTaskState[occDate][type]);
+      c.autoTaskState[occDate][type] = cur === 'Done' ? 'Todo' : 'Done';
       persistComms();
-      showView(currentView); // re-render overview
+      showView(currentView);
     }
 
     function commTaskToggle(taskId) {
