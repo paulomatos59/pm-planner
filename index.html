@@ -1734,7 +1734,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.46</div>
+      <div class="sidebar-version">v1.11.47</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -5012,7 +5012,7 @@ const renderers = {
       function _autoTaskRowHtml(at) {
         const icon = at.type === 'pre' ? '📋' : '📝';
         const dot  = at.done ? '#10b981' : '#6366f1';
-        return '<div class="summary-task-item" onclick="toggleAutoTaskFromSummary(\'' + at.commId + '\',\'' + at.occDate + '\',\'' + at.type + '\')" style="cursor:pointer">'
+        return '<div class="summary-task-item" onclick="toggleAutoTaskFromSummary(\'' + at.commId + '\',\'' + at.occDate + '\',\'' + at.type + '\')" title="' + esc(at.title) + '" style="cursor:pointer">'
           + '<div class="s-task-dot" style="background:' + dot + ';opacity:' + (at.done ? '.45' : '1') + '"></div>'
           + '<div style="flex:1;min-width:0">'
           + '<div class="summary-task-title ' + (at.done ? 'done-title' : '') + '">' + icon + ' ' + esc(at.title) + '</div>'
