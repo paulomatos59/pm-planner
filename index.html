@@ -1734,7 +1734,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.50</div>
+      <div class="sidebar-version">v1.11.51</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4964,16 +4964,18 @@ const renderers = {
         const stSel  = ['Todo','In Progress','Done','Delayed','Blocked'].map(s =>
           '<option value="'+s+'" '+(s===effectiveStatus?'selected':'')+'>'+s+'</option>'
         ).join('');
-        return '<div class="summary-task-item" onclick="openTaskModal(\''+t.id+'\')" title="'+esc(t.title)+(t.description?' — '+esc(stripHtml(t.description)):'')+(linked?' ['+esc(linked.name)+']':'')+'">'
-          + '<div class="s-task-dot s-dot-'+t.priority.toLowerCase()+'" style="'+(effectiveStatus==='Done'?'opacity:.4':'')+'"></div>'
-          + '<div style="flex:1;min-width:0">'
-          +   '<div class="summary-task-title '+(effectiveStatus==='Done'?'done-title':'')+'">'+esc(t.title)+'</div>'
-          +   (linked ? '<div style="font-size:11px;color:var(--text-muted);margin-top:1px">'+esc(linked.name)+'</div>' : '')
+        const taskStatusSelect = '<select onclick="event.stopPropagation()" onchange="event.stopPropagation();dashSetTaskStatus(\''+t.id+'\',this.value)"'
+          + ' style="font-size:10px;font-weight:700;padding:2px 4px;border-radius:4px;cursor:pointer;border:1px solid '+ss.b+';color:'+ss.c+';background:'+ss.bg+';flex-shrink:0">'
+          + stSel + '</select>';
+        return '<div class="summary-task-item" style="flex-direction:column;align-items:stretch;cursor:pointer" onclick="openTaskModal(\''+t.id+'\')" title="'+esc(t.title)+(t.description?' — '+esc(stripHtml(t.description)):'')+(linked?' ['+esc(linked.name)+']':'')+'">'
+          + '<div style="display:flex;align-items:center;gap:6px">'
+          +   '<div class="s-task-dot s-dot-'+t.priority.toLowerCase()+'" style="flex-shrink:0;'+(effectiveStatus==='Done'?'opacity:.4':'')+'"></div>'
+          +   '<div class="summary-task-title '+(effectiveStatus==='Done'?'done-title':'')+'" style="flex:1;white-space:normal;overflow:visible">'+esc(t.title)+'</div>'
           + '</div>'
-          + '<select onclick="event.stopPropagation()" onchange="event.stopPropagation();dashSetTaskStatus(\''+t.id+'\',this.value)"'
-          + ' style="font-size:10px;font-weight:700;padding:2px 4px;border-radius:4px;cursor:pointer;border:1px solid '+ss.b+';color:'+ss.c+';background:'+ss.bg+'">'
-          +   stSel
-          + '</select>'
+          + '<div style="display:flex;align-items:center;gap:6px;margin-top:3px;padding-left:18px">'
+          +   '<span style="font-size:11px;color:var(--text-muted);flex:1;min-width:0">'+(linked?esc(linked.name):'')+'</span>'
+          +   taskStatusSelect
+          + '</div>'
           + '</div>';
       }
 
@@ -5020,15 +5022,18 @@ const renderers = {
         const opts = ['Todo','In Progress','Done','Delayed','Blocked'].map(s =>
           '<option value="'+s+'" '+(s===at.status?'selected':'')+'>'+s+'</option>'
         ).join('');
-        return '<div class="summary-task-item" title="' + esc(at.title) + '">'
-          + '<div class="s-task-dot" style="background:#6366f1;opacity:' + (isDone ? '.4' : '1') + '"></div>'
-          + '<div style="flex:1;min-width:0;cursor:pointer" onclick="openCommModal(\'' + at.commId + '\')">'
-          + '<div class="summary-task-title ' + (isDone ? 'done-title' : '') + '">' + icon + ' ' + esc(at.title) + '</div>'
-          + '<div style="font-size:11px;color:var(--text-muted);margin-top:1px">📅 ' + esc(at.commName) + '</div>'
+        const atStatusSelect = '<select onclick="event.stopPropagation()" onchange="event.stopPropagation();setAutoTaskStatus(\'' + at.commId + '\',\'' + at.occDate + '\',\'' + at.type + '\',this.value)"'
+          + ' style="font-size:10px;font-weight:700;padding:2px 4px;border-radius:4px;cursor:pointer;border:1px solid '+ss.b+';color:'+ss.c+';background:'+ss.bg+';flex-shrink:0">'
+          + opts + '</select>';
+        return '<div class="summary-task-item" style="flex-direction:column;align-items:stretch;cursor:pointer" title="' + esc(at.title) + '" onclick="openCommModal(\'' + at.commId + '\')">'
+          + '<div style="display:flex;align-items:center;gap:6px">'
+          +   '<div class="s-task-dot" style="background:#6366f1;flex-shrink:0;opacity:' + (isDone ? '.4' : '1') + '"></div>'
+          +   '<div class="summary-task-title ' + (isDone ? 'done-title' : '') + '" style="flex:1;white-space:normal;overflow:visible">' + icon + ' ' + esc(at.title) + '</div>'
           + '</div>'
-          + '<select onclick="event.stopPropagation()" onchange="event.stopPropagation();setAutoTaskStatus(\'' + at.commId + '\',\'' + at.occDate + '\',\'' + at.type + '\',this.value)"'
-          + ' style="font-size:10px;font-weight:700;padding:2px 4px;border-radius:4px;cursor:pointer;border:1px solid '+ss.b+';color:'+ss.c+';background:'+ss.bg+'">'
-          + opts + '</select>'
+          + '<div style="display:flex;align-items:center;gap:6px;margin-top:3px;padding-left:18px">'
+          +   '<span style="font-size:11px;color:var(--text-muted);flex:1;min-width:0">📅 ' + esc(at.commName) + '</span>'
+          +   atStatusSelect
+          + '</div>'
           + '</div>';
       }
 
