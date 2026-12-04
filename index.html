@@ -1734,7 +1734,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.49</div>
+      <div class="sidebar-version">v1.11.50</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4990,22 +4990,26 @@ const renderers = {
         const stColor = st==='done'?'#16a34a':st==='not_done'?'#6b7280':st==='not_attended'?'#d97706':'#2563eb';
         const stBg    = st==='done'?'#f0fdf4':st==='not_done'?'#f3f4f6':st==='not_attended'?'#fffbeb':'#eff6ff';
         const stBdr   = st==='done'?'#bbf7d0':st==='not_done'?'#d1d5db':st==='not_attended'?'#fde68a':'#bfdbfe';
-        const subLine = (timeStr || linked)
-          ? '<div style="font-size:11px;color:var(--text-muted);margin-top:1px">'+(timeStr?'⏱ '+timeStr:'')+(timeStr&&linked?' · ':'')+(linked?esc(linked.name):'')+  '</div>'
-          : '';
-        return '<div class="summary-task-item" onclick="openCommModal(\''+c.id+'\')" title="'+esc(c.title)+(c.notes?' — '+esc(c.notes):'')+(linked?' ['+esc(linked.name)+']':'')+'">'
-          + '<span style="font-size:15px;line-height:1;flex-shrink:0">'+stIcon+'</span>'
-          + '<div style="flex:1;min-width:0">'
-          +   '<div class="summary-task-title '+(isDone?'done-title':'')+'">'+esc(c.title)+'</div>'
-          +   subLine
-          + '</div>'
-          + '<select onclick="event.stopPropagation()" onchange="event.stopPropagation();dashSetCommStatus(\''+c.id+'\',this.value)"'
-          + ' style="font-size:10px;font-weight:700;padding:2px 4px;border-radius:4px;cursor:pointer;border:1px solid '+stBdr+';color:'+stColor+';background:'+stBg+'">'
+        const detailParts = [];
+        if (timeStr) detailParts.push('⏱ ' + timeStr);
+        if (linked)  detailParts.push(esc(linked.name));
+        const detailStr = detailParts.join(' · ');
+        const statusSelect = '<select onclick="event.stopPropagation()" onchange="event.stopPropagation();dashSetCommStatus(\''+c.id+'\',this.value)"'
+          + ' style="font-size:10px;font-weight:700;padding:2px 4px;border-radius:4px;cursor:pointer;border:1px solid '+stBdr+';color:'+stColor+';background:'+stBg+';flex-shrink:0">'
           +   '<option value="planned" '+(st==='planned'?'selected':'')+'>📅 Planned</option>'
           +   '<option value="done" '+(st==='done'?'selected':'')+'>✅ Done</option>'
           +   '<option value="not_done" '+(st==='not_done'?'selected':'')+'>✕ Canceled</option>'
           +   '<option value="not_attended" '+(st==='not_attended'?'selected':'')+'>✕ Not Attended</option>'
-          + '</select>'
+          + '</select>';
+        return '<div class="summary-task-item" style="flex-direction:column;align-items:stretch;cursor:pointer" onclick="openCommModal(\''+c.id+'\')" title="'+esc(c.title)+(c.notes?' — '+esc(c.notes):'')+(linked?' ['+esc(linked.name)+']':'')+'">'
+          + '<div style="display:flex;align-items:center;gap:6px">'
+          +   '<span style="font-size:15px;line-height:1;flex-shrink:0">'+stIcon+'</span>'
+          +   '<div class="summary-task-title '+(isDone?'done-title':'')+'" style="flex:1;white-space:normal;overflow:visible">'+esc(c.title)+'</div>'
+          + '</div>'
+          + '<div style="display:flex;align-items:center;gap:6px;margin-top:3px;padding-left:21px">'
+          +   '<span style="font-size:11px;color:var(--text-muted);flex:1;min-width:0">'+detailStr+'</span>'
+          +   statusSelect
+          + '</div>'
           + '</div>';
       }
 
