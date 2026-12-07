@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.59</div>
+      <div class="sidebar-version">v1.11.60</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -12515,13 +12515,14 @@ const renderers = {
       const sel = document.getElementById('followupCommId');
       if (!sel) return;
       const current = selectedCommId !== null ? selectedCommId : sel.value;
+      const td = todayStr();
+      const sorted = [...comms].sort((a,b) => (b.date||'').localeCompare(a.date||''));
+      const upcoming = sorted.filter(c => (c.date||'') >= td);
+      const past     = sorted.filter(c => (c.date||'')  < td);
+      const toOpt = c => { const d = c.date ? ` (${c.date})` : ''; return `<option value="${c.id}" ${c.id===current?'selected':''}>${esc(c.title)}${d}</option>`; };
       let html = `<option value="">— None —</option>`;
-      const sortedComms = [...comms].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-      sortedComms.forEach(c => {
-        const dateLabel = c.date ? ` (${c.date})` : '';
-        const sel_ = c.id === current ? 'selected' : '';
-        html += `<option value="${c.id}" ${sel_}>${esc(c.title)}${dateLabel}</option>`;
-      });
+      if (upcoming.length) html += `<optgroup label="Upcoming">${upcoming.map(toOpt).join('')}</optgroup>`;
+      if (past.length)     html += `<optgroup label="Past">${past.map(toOpt).join('')}</optgroup>`;
       sel.innerHTML = html;
     }
 
@@ -12530,11 +12531,13 @@ const renderers = {
       const sel = document.getElementById('commFollowupId');
       if (!sel) return;
       const current = selectedFuId !== null ? selectedFuId : sel.value;
+      const sorted = [...followups].sort((a,b) => (a.topic||'').localeCompare(b.topic||''));
+      const open   = sorted.filter(f => f.status !== 'Resolved');
+      const closed = sorted.filter(f => f.status === 'Resolved');
+      const toOpt  = f => `<option value="${f.id}" ${f.id===current?'selected':''}>${esc(f.topic)}</option>`;
       let html = `<option value="">— None —</option>`;
-      [...followups].sort((a,b) => (a.topic||'').localeCompare(b.topic||'')).forEach(f => {
-        const sel_ = f.id === current ? 'selected' : '';
-        html += `<option value="${f.id}" ${sel_}>${esc(f.topic)}</option>`;
-      });
+      if (open.length)   html += `<optgroup label="Open">${open.map(toOpt).join('')}</optgroup>`;
+      if (closed.length) html += `<optgroup label="Resolved">${closed.map(toOpt).join('')}</optgroup>`;
       sel.innerHTML = html;
     }
 
@@ -12543,12 +12546,14 @@ const renderers = {
       const sel = document.getElementById('taskCommId');
       if (!sel) return;
       const current = selectedCommId !== null ? selectedCommId : sel.value;
+      const td = todayStr();
+      const sorted = [...comms].sort((a,b) => (b.date||'').localeCompare(a.date||''));
+      const upcoming = sorted.filter(c => (c.date||'') >= td);
+      const past     = sorted.filter(c => (c.date||'')  < td);
+      const toOpt = c => { const d = c.date ? ` (${c.date})` : ''; return `<option value="${c.id}" ${c.id===current?'selected':''}>${esc(c.title)}${d}</option>`; };
       let html = `<option value="">— None —</option>`;
-      [...comms].sort((a,b) => (b.date||'').localeCompare(a.date||'')).forEach(c => {
-        const dateLabel = c.date ? ` (${c.date})` : '';
-        const sel_ = c.id === current ? 'selected' : '';
-        html += `<option value="${c.id}" ${sel_}>${esc(c.title)}${dateLabel}</option>`;
-      });
+      if (upcoming.length) html += `<optgroup label="Upcoming">${upcoming.map(toOpt).join('')}</optgroup>`;
+      if (past.length)     html += `<optgroup label="Past">${past.map(toOpt).join('')}</optgroup>`;
       sel.innerHTML = html;
     }
 
@@ -12557,11 +12562,13 @@ const renderers = {
       const sel = document.getElementById('taskFollowupId');
       if (!sel) return;
       const current = selectedFuId !== null ? selectedFuId : sel.value;
+      const sorted = [...followups].sort((a,b) => (a.topic||'').localeCompare(b.topic||''));
+      const open   = sorted.filter(f => f.status !== 'Resolved');
+      const closed = sorted.filter(f => f.status === 'Resolved');
+      const toOpt  = f => `<option value="${f.id}" ${f.id===current?'selected':''}>${esc(f.topic)}</option>`;
       let html = `<option value="">— None —</option>`;
-      [...followups].sort((a,b) => (a.topic||'').localeCompare(b.topic||'')).forEach(f => {
-        const sel_ = f.id === current ? 'selected' : '';
-        html += `<option value="${f.id}" ${sel_}>${esc(f.topic)}</option>`;
-      });
+      if (open.length)   html += `<optgroup label="Open">${open.map(toOpt).join('')}</optgroup>`;
+      if (closed.length) html += `<optgroup label="Resolved">${closed.map(toOpt).join('')}</optgroup>`;
       sel.innerHTML = html;
     }
 
