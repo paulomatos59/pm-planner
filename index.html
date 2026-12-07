@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.57</div>
+      <div class="sidebar-version">v1.11.58</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -1983,6 +1983,20 @@
               <label class="form-label">Est. Hours</label>
               <input type="number" class="form-input" id="taskHours" placeholder="0.5" min="0.25" step="0.25" oninput="scheduleDraftSave('task')">
             </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Linked Meeting</label>
+            <select class="form-select" id="taskCommId" onchange="scheduleDraftSave('task')">
+              <option value="">— None —</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Linked Thread</label>
+            <select class="form-select" id="taskFollowupId" onchange="scheduleDraftSave('task')">
+              <option value="">— None —</option>
+            </select>
           </div>
 
           <!-- Thread Action -->
@@ -2289,6 +2303,13 @@
           <div class="form-group">
             <label class="form-label">Personal</label>
             <select class="form-select" id="commPersonal">
+              <option value="">— None —</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Linked Thread</label>
+            <select class="form-select" id="commFollowupId" onchange="scheduleDraftSave('comm')">
               <option value="">— None —</option>
             </select>
           </div>
@@ -10284,6 +10305,9 @@ const renderers = {
 
       document.getElementById('commBtnDelete').style.display = c ? 'inline-flex' : 'none';
 
+      // Linked Thread
+      refreshCommFollowupOptions(c?.followupId || null);
+
       // Tasks section — available even for a new (unsaved) comm, since tasks
       // link via commId and are persisted independently of the comm record.
       const tasksSection = document.getElementById('commTasksSection');
@@ -10375,6 +10399,7 @@ const renderers = {
         notAttendedOccurrences: editingCommId ? (comms.find(c => c.id === editingCommId)?.notAttendedOccurrences || {}) : {},
         dateOverrides:        editingCommId ? (comms.find(c => c.id === editingCommId)?.dateOverrides || {}) : {},
         autoTaskState:        editingCommId ? (comms.find(c => c.id === editingCommId)?.autoTaskState || {}) : {},
+        followupId:   document.getElementById('commFollowupId').value || null,
         createdAt:    editingCommId ? (comms.find(c => c.id === editingCommId)?.createdAt || new Date().toISOString()) : new Date().toISOString(),
         updatedAt:    new Date().toISOString()
       };
@@ -11701,6 +11726,7 @@ const renderers = {
           organizer:    document.getElementById('commOrganizer').value,
           participants: document.getElementById('commParticipants').value,
           status:       document.getElementById('commStatus').value,
+          followupId:   document.getElementById('commFollowupId').value || null,
         };
       } else if (type === 'followup') {
         data = {
@@ -11765,8 +11791,9 @@ const renderers = {
           if (d.endTime)    { document.getElementById('commEndTime').innerHTML   = buildTimeOptions(d.endTime);   }
           if (d.organizer)    document.getElementById('commOrganizer').value    = d.organizer;
           if (d.participants) document.getElementById('commParticipants').value = d.participants;
-          if (d.status)       document.getElementById('commStatus').value       = d.status;
-          if (d.date)         document.getElementById('commDate').value         = d.date;
+          if (d.status)     document.getElementById('commStatus').value     = d.status;
+          if (d.date)       document.getElementById('commDate').value       = d.date;
+          if (d.followupId) refreshCommFollowupOptions(d.followupId);
         } else if (type === 'followup') {
           if (d.topic)    document.getElementById('followupTopic').value    = d.topic;
           if (d.notes)    document.getElementById('followupNotes').innerHTML = d.notes;
@@ -11845,6 +11872,10 @@ const renderers = {
       } else {
         occSec.style.display = 'none';
       }
+
+      // Linked Meeting & Thread
+      refreshTaskCommOptions(t?.commId || null);
+      refreshTaskFollowupOptions(t?.followupId || null);
 
       // ── Thread Action section ──
       const linkedFu = id ? followups.find(f => f.taskId === id) : null;
@@ -11951,6 +11982,8 @@ const renderers = {
         dateOverrides:        existing?.dateOverrides || {},
         createdAt:      existing?.createdAt  || new Date().toISOString(),
         updatedAt:      new Date().toISOString(),
+        commId:         document.getElementById('taskCommId').value     || null,
+        followupId:     document.getElementById('taskFollowupId').value  || null,
         completedAt:    document.getElementById('taskStatus').value === 'Done'
                           ? (existing?.completedAt || new Date().toISOString())
                           : null
@@ -12488,6 +12521,46 @@ const renderers = {
         const dateLabel = c.date ? ` (${c.date})` : '';
         const sel_ = c.id === current ? 'selected' : '';
         html += `<option value="${c.id}" ${sel_}>${esc(c.title)}${dateLabel}</option>`;
+      });
+      sel.innerHTML = html;
+    }
+
+    // Populate comm modal's Linked Thread select
+    function refreshCommFollowupOptions(selectedFuId = null) {
+      const sel = document.getElementById('commFollowupId');
+      if (!sel) return;
+      const current = selectedFuId !== null ? selectedFuId : sel.value;
+      let html = `<option value="">— None —</option>`;
+      [...followups].sort((a,b) => (a.topic||'').localeCompare(b.topic||'')).forEach(f => {
+        const sel_ = f.id === current ? 'selected' : '';
+        html += `<option value="${f.id}" ${sel_}>${esc(f.topic)}</option>`;
+      });
+      sel.innerHTML = html;
+    }
+
+    // Populate task modal's Linked Meeting select
+    function refreshTaskCommOptions(selectedCommId = null) {
+      const sel = document.getElementById('taskCommId');
+      if (!sel) return;
+      const current = selectedCommId !== null ? selectedCommId : sel.value;
+      let html = `<option value="">— None —</option>`;
+      [...comms].sort((a,b) => (b.date||'').localeCompare(a.date||'')).forEach(c => {
+        const dateLabel = c.date ? ` (${c.date})` : '';
+        const sel_ = c.id === current ? 'selected' : '';
+        html += `<option value="${c.id}" ${sel_}>${esc(c.title)}${dateLabel}</option>`;
+      });
+      sel.innerHTML = html;
+    }
+
+    // Populate task modal's Linked Thread select
+    function refreshTaskFollowupOptions(selectedFuId = null) {
+      const sel = document.getElementById('taskFollowupId');
+      if (!sel) return;
+      const current = selectedFuId !== null ? selectedFuId : sel.value;
+      let html = `<option value="">— None —</option>`;
+      [...followups].sort((a,b) => (a.topic||'').localeCompare(b.topic||'')).forEach(f => {
+        const sel_ = f.id === current ? 'selected' : '';
+        html += `<option value="${f.id}" ${sel_}>${esc(f.topic)}</option>`;
       });
       sel.innerHTML = html;
     }
