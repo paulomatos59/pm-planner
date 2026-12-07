@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.53</div>
+      <div class="sidebar-version">v1.11.54</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -2233,8 +2233,8 @@
             <select class="form-select" id="commStatus" onchange="scheduleDraftSave('comm')">
               <option value="Planned">📅 Planned</option>
               <option value="Prep Done">📋 Prep Done</option>
-              <option value="Done">✅ Done</option>
               <option value="Need Followup">🔁 Need Followup</option>
+              <option value="Done">✅ Done</option>
               <option value="Canceled">✕ Canceled</option>
               <option value="Not Attended">✕ Not Attended</option>
             </select>
@@ -5008,9 +5008,9 @@ const renderers = {
         const statusSelect = '<select onclick="event.stopPropagation()" onchange="event.stopPropagation();dashSetCommStatus(\''+c.id+'\',this.value)"'
           + ' style="font-size:10px;font-weight:700;padding:2px 4px;border-radius:4px;cursor:pointer;border:1px solid '+stBdr+';color:'+stColor+';background:'+stBg+';flex-shrink:0">'
           +   '<option value="planned" '+(st==='planned'?'selected':'')+'>📅 Planned</option>'
-          +   '<option value="done" '+(st==='done'?'selected':'')+'>✅ Done</option>'
           +   '<option value="prep_done" '+(st==='prep_done'?'selected':'')+'>📋 Prep Done</option>'
           +   '<option value="need_followup" '+(st==='need_followup'?'selected':'')+'>🔁 Need Followup</option>'
+          +   '<option value="done" '+(st==='done'?'selected':'')+'>✅ Done</option>'
           +   '<option value="not_done" '+(st==='not_done'?'selected':'')+'>✕ Canceled</option>'
           +   '<option value="not_attended" '+(st==='not_attended'?'selected':'')+'>✕ Not Attended</option>'
           + '</select>';
@@ -11374,8 +11374,8 @@ const renderers = {
               onchange="event.stopPropagation();${setFn}('${obj.id}','${actualDate}',this.value)">
               <option value="planned"       ${curStatus==='planned'      ?'selected':''}>📅 Planned</option>
               <option value="prep_done"    ${curStatus==='prep_done'   ?'selected':''}>📋 Prep Done</option>
-              <option value="done"         ${curStatus==='done'        ?'selected':''}>✅ Done</option>
               <option value="need_followup"${curStatus==='need_followup'?'selected':''}>🔁 Need Followup</option>
+              <option value="done"         ${curStatus==='done'        ?'selected':''}>✅ Done</option>
               <option value="not_done"     ${curStatus==='not_done'    ?'selected':''}>✕ Canceled</option>
               <option value="not_attended" ${curStatus==='not_attended'?'selected':''}>✕ Not Attended</option>
             </select>
