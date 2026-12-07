@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.62</div>
+      <div class="sidebar-version">v1.11.63</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -12568,14 +12568,34 @@ const renderers = {
     }
 
     // ── Linked-items visual panels ──
-    function _linkedItemCard(icon, title, sub, onclick, color) {
-      return `<div class="subtask-item-modal" style="cursor:pointer;margin-bottom:5px" onclick="${onclick}">
-        <span style="font-size:15px;line-height:1;flex-shrink:0">${icon}</span>
-        <div style="flex:1;min-width:0">
-          <div style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(title)}</div>
-          ${sub ? `<div style="font-size:11px;color:var(--text-muted);margin-top:1px">${sub}</div>` : ''}
+    let _linkedExpanded = {};
+
+    function toggleLinkedExpand(key, renderFn) {
+      _linkedExpanded[key] = !_linkedExpanded[key];
+      if (typeof window[renderFn] === 'function') window[renderFn]();
+    }
+
+    function _linkedItemCard(icon, title, sub, openFn, descHtml, expandKey, renderFn) {
+      const hasDesc = descHtml && descHtml.replace(/<[^>]*>/g,'').trim().length > 0;
+      const isExp   = !!_linkedExpanded[expandKey];
+      const chevron = isExp ? '▾' : '▸';
+      const toggleBtn = hasDesc
+        ? `<button onclick="event.stopPropagation();toggleLinkedExpand('${expandKey}','${renderFn}')" style="background:none;border:none;cursor:pointer;padding:0 4px 0 0;font-size:12px;color:var(--text-muted);line-height:1;flex-shrink:0">${chevron}</button>`
+        : `<span style="display:inline-block;width:16px;flex-shrink:0"></span>`;
+      const expandedBlock = (isExp && hasDesc)
+        ? `<div style="margin-top:5px;padding:8px 10px;background:var(--bg-secondary,var(--bg));border:1px solid var(--border);border-radius:6px;font-size:12px;line-height:1.5;color:var(--text);max-height:200px;overflow-y:auto">${descHtml}</div>`
+        : '';
+      return `<div style="margin-bottom:6px">
+        <div class="subtask-item-modal" style="cursor:default">
+          ${toggleBtn}
+          <span style="font-size:15px;line-height:1;flex-shrink:0">${icon}</span>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(title)}</div>
+            ${sub ? `<div style="font-size:11px;color:var(--text-muted);margin-top:1px">${sub}</div>` : ''}
+          </div>
+          <span onclick="${openFn}" style="cursor:pointer;font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;background:var(--bg);color:var(--text-muted);border:1px solid var(--border);flex-shrink:0;white-space:nowrap">Open ↗</span>
         </div>
-        <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;background:${color||'var(--bg)'};color:var(--text-muted);border:1px solid var(--border);flex-shrink:0;white-space:nowrap">Open ↗</span>
+        ${expandedBlock}
       </div>`;
     }
 
@@ -12594,13 +12614,13 @@ const renderers = {
       const commId = document.getElementById('followupCommId')?.value;
       if (taskId) {
         const t = tasks.find(x => x.id === taskId);
-        if (t) cards.push(_linkedItemCard('📋', t.title, t.status, `openTaskModal('${t.id}')`));
+        if (t) cards.push(_linkedItemCard('📋', t.title, t.status, `openTaskModal('${t.id}')`, t.description||'', `fu-task-${t.id}`, 'renderFollowupLinkedSection'));
       }
       if (commId) {
         const c = comms.find(x => x.id === commId);
         if (c) {
           const sub = [c.date, c.startTime ? fmt12(c.startTime) : ''].filter(Boolean).join(' · ');
-          cards.push(_linkedItemCard(COMM_ICONS[c.type]||'💬', c.title, sub, `openCommModal('${c.id}')`));
+          cards.push(_linkedItemCard(COMM_ICONS[c.type]||'💬', c.title, sub, `openCommModal('${c.id}')`, c.notes||'', `fu-comm-${c.id}`, 'renderFollowupLinkedSection'));
         }
       }
       el.innerHTML = _linkedSection(cards);
@@ -12613,7 +12633,7 @@ const renderers = {
       const fuId = document.getElementById('commFollowupId')?.value;
       if (fuId) {
         const f = followups.find(x => x.id === fuId);
-        if (f) cards.push(_linkedItemCard('📌', f.topic, f.status, `openFollowupModal('${f.id}')`));
+        if (f) cards.push(_linkedItemCard('📌', f.topic, f.status, `openFollowupModal('${f.id}')`, f.notes||'', `comm-fu-${f.id}`, 'renderCommLinkedSection'));
       }
       el.innerHTML = _linkedSection(cards);
     }
@@ -12628,12 +12648,12 @@ const renderers = {
         const c = comms.find(x => x.id === commId);
         if (c) {
           const sub = [c.date, c.startTime ? fmt12(c.startTime) : ''].filter(Boolean).join(' · ');
-          cards.push(_linkedItemCard(COMM_ICONS[c.type]||'💬', c.title, sub, `openCommModal('${c.id}')`));
+          cards.push(_linkedItemCard(COMM_ICONS[c.type]||'💬', c.title, sub, `openCommModal('${c.id}')`, c.notes||'', `task-comm-${c.id}`, 'renderTaskLinkedSection'));
         }
       }
       if (fuId) {
         const f = followups.find(x => x.id === fuId);
-        if (f) cards.push(_linkedItemCard('📌', f.topic, f.status, `openFollowupModal('${f.id}')`));
+        if (f) cards.push(_linkedItemCard('📌', f.topic, f.status, `openFollowupModal('${f.id}')`, f.notes||'', `task-fu-${f.id}`, 'renderTaskLinkedSection'));
       }
       el.innerHTML = _linkedSection(cards);
     }
