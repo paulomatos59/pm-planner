@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.55</div>
+      <div class="sidebar-version">v1.11.56</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -5380,6 +5380,107 @@ const renderers = {
             }).join('')}
           </div>
         </div>` : ''}
+
+        ${(()=>{
+          // ── Work Breakdown Allocation card ──
+          const _wbTab   = window._wbBreakdownTab   || 'okr';
+          const _wbFrame = window._wbBreakdownFrame || 'week';
+          const td = todayStr();
+          const _wbStart = (() => {
+            const d = new Date(td + 'T00:00:00');
+            if (_wbFrame === 'week') {
+              const dow = d.getDay(); d.setDate(d.getDate() - (dow === 0 ? 6 : dow - 1));
+            } else if (_wbFrame === 'month') {
+              d.setDate(1);
+            } else {
+              d.setMonth(0); d.setDate(1);
+            }
+            return d.toISOString().slice(0,10);
+          })();
+          const _wbEnd = (() => {
+            const d = new Date(td + 'T00:00:00');
+            if (_wbFrame === 'week') {
+              const dow = d.getDay(); d.setDate(d.getDate() + (dow === 0 ? 0 : 7 - dow));
+            } else if (_wbFrame === 'month') {
+              d.setMonth(d.getMonth() + 1); d.setDate(0);
+            } else {
+              d.setMonth(11); d.setDate(31);
+            }
+            return d.toISOString().slice(0,10);
+          })();
+          // Filter tasks in timeframe (use dueDate or startDate)
+          const _wbTasks = tasks.filter(t => {
+            const ref = t.dueDate || t.startDate || '';
+            return ref >= _wbStart && ref <= _wbEnd;
+          });
+          // Classify each task
+          const _wbCounts = { okr:0, milestone:0, initiative:0, general:0 };
+          _wbTasks.forEach(t => {
+            const p = projects.find(x => x.id === (t.projectId || t.personalId));
+            if (!p || p.type === 'personal') { _wbCounts.general++; }
+            else if (p.type === 'okr')       { _wbCounts.okr++; }
+            else if (p.subtype === 'milestone') { _wbCounts.milestone++; }
+            else { _wbCounts.initiative++; }
+          });
+          const _wbTotal = _wbTasks.length || 1;
+          // Build a bar segment helper
+          const _wbSeg = (count, color, label) => {
+            const pct = Math.round((count / _wbTotal) * 100);
+            if (pct === 0) return '';
+            return `<div title="${label}: ${count} task${count!==1?'s':''} (${pct}%)"
+              style="flex:${pct};min-width:${pct<4?'4px':'0'};background:${color};transition:flex .4s;cursor:default;position:relative">
+            </div>`;
+          };
+          // Two breakdown rows
+          const _wbRows = [
+            { key:'okr',       label:'By OKR',       segs:[
+              { count:_wbCounts.okr,         color:'#3b5bdb', label:'OKRs'         },
+              { count:_wbCounts.initiative,  color:'#748ffc', label:'Initiatives'  },
+              { count:_wbCounts.general,     color:'#dee2e6', label:'General'      },
+            ]},
+            { key:'milestone', label:'By Milestone',  segs:[
+              { count:_wbCounts.milestone,   color:'#f59f00', label:'Milestones'   },
+              { count:_wbCounts.initiative,  color:'#748ffc', label:'Initiatives'  },
+              { count:_wbCounts.general,     color:'#dee2e6', label:'General'      },
+            ]},
+          ];
+          const _wbFrameLabel = _wbFrame === 'week' ? 'This week' : _wbFrame === 'month' ? 'This month' : 'This year';
+          const _wbFrameBtn = (val, lbl) =>
+            `<button onclick="window._wbBreakdownFrame='${val}';showView(currentView)"
+              style="padding:3px 10px;border-radius:6px;font-size:11px;font-weight:600;border:none;cursor:pointer;
+              background:${ _wbFrame===val ? 'var(--primary)' : 'transparent' };
+              color:${ _wbFrame===val ? '#fff' : 'var(--text-muted)' };transition:all .15s">${lbl}</button>`;
+
+          return `
+          <div class="summary-card" style="margin-top:14px">
+            <div class="summary-card-header" style="margin-bottom:12px">
+              <span class="summary-card-title">📊 Work Breakdown</span>
+              <div style="display:flex;gap:2px;padding:3px;background:var(--surface);border:1px solid var(--border);border-radius:8px">
+                ${_wbFrameBtn('week','Week')}
+                ${_wbFrameBtn('month','Month')}
+                ${_wbFrameBtn('year','Year')}
+              </div>
+            </div>
+            ${_wbTasks.length === 0
+              ? `<div style="font-size:13px;color:var(--text-muted);padding:8px 0 4px">No tasks in ${_wbFrameLabel.toLowerCase()}.</div>`
+              : _wbRows.map(row => `
+                <div style="margin-bottom:14px">
+                  <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">${row.label}</div>
+                  <div style="display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--bg);gap:2px">
+                    ${row.segs.map(s => _wbSeg(s.count, s.color, s.label)).join('')}
+                  </div>
+                  <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:7px">
+                    ${row.segs.map(s => `
+                      <span style="display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text)">
+                        <span style="width:9px;height:9px;border-radius:50%;background:${s.color};flex-shrink:0;display:inline-block"></span>
+                        ${s.label}
+                        <span style="color:var(--text-muted)">${s.count}</span>
+                      </span>`).join('')}
+                  </div>
+                </div>`).join('')}
+            <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${_wbFrameLabel} · ${_wbTasks.length} task${_wbTasks.length!==1?'s':''}</div>
+          </div>`;
+        })()}
 
         ${activeProjs.length > 0 ? `
         <div class="summary-card" style="margin-top:14px">
