@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.66</div>
+      <div class="sidebar-version">v1.11.67</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -12681,63 +12681,70 @@ const renderers = {
       </div>`;
     }
 
-    function _linkedSection(cards) {
+    function _linkedGroupHtml(label, cards) {
       if (!cards.length) return '';
-      return `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">`
-        + `<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:6px">Linked</div>`
-        + cards.join('') + `</div>`;
+      return `<div style="margin-bottom:10px">`
+        + `<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:5px">${label}</div>`
+        + cards.join('')
+        + `</div>`;
+    }
+
+    function _linkedSections(groups) {
+      const html = groups.map(([label, cards]) => _linkedGroupHtml(label, cards)).join('');
+      if (!html) return '';
+      return `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">${html}</div>`;
     }
 
     function renderFollowupLinkedSection() {
       const el = document.getElementById('followupLinkedSection');
       if (!el) return;
-      const cards = [];
+      const taskCards = [], commCards = [];
       const taskId = document.getElementById('followupTaskId')?.value;
       const commId = document.getElementById('followupCommId')?.value;
       if (taskId) {
         const t = tasks.find(x => x.id === taskId);
-        if (t) cards.push(_linkedItemCard('📋', t.title, t.status, `openTaskModal('${t.id}')`, t.description||'', `fu-task-${t.id}`, 'renderFollowupLinkedSection'));
+        if (t) taskCards.push(_linkedItemCard('📋', t.title, t.status, `openTaskModal('${t.id}')`, t.description||'', `fu-task-${t.id}`, 'renderFollowupLinkedSection'));
       }
       if (commId) {
         const c = comms.find(x => x.id === commId);
         if (c) {
           const sub = [c.date, c.startTime ? fmt12(c.startTime) : ''].filter(Boolean).join(' · ');
-          cards.push(_linkedItemCard(COMM_ICONS[c.type]||'💬', c.title, sub, `openCommModal('${c.id}')`, c.notes||'', `fu-comm-${c.id}`, 'renderFollowupLinkedSection'));
+          commCards.push(_linkedItemCard(COMM_ICONS[c.type]||'💬', c.title, sub, `openCommModal('${c.id}')`, c.notes||'', `fu-comm-${c.id}`, 'renderFollowupLinkedSection'));
         }
       }
-      el.innerHTML = _linkedSection(cards);
+      el.innerHTML = _linkedSections([['Meetings', commCards], ['Tasks', taskCards]]);
     }
 
     function renderCommLinkedSection() {
       const el = document.getElementById('commLinkedSection');
       if (!el) return;
-      const cards = [];
+      const threadCards = [];
       const fuId = document.getElementById('commFollowupId')?.value;
       if (fuId) {
         const f = followups.find(x => x.id === fuId);
-        if (f) cards.push(_linkedItemCard('📌', f.topic, f.status, `openFollowupModal('${f.id}')`, f.notes||'', `comm-fu-${f.id}`, 'renderCommLinkedSection'));
+        if (f) threadCards.push(_linkedItemCard('📌', f.topic, f.status, `openFollowupModal('${f.id}')`, f.notes||'', `comm-fu-${f.id}`, 'renderCommLinkedSection'));
       }
-      el.innerHTML = _linkedSection(cards);
+      el.innerHTML = _linkedSections([['Threads', threadCards]]);
     }
 
     function renderTaskLinkedSection() {
       const el = document.getElementById('taskLinkedSection');
       if (!el) return;
-      const cards = [];
+      const commCards = [], threadCards = [];
       const commId = document.getElementById('taskCommId')?.value;
       const fuId   = document.getElementById('taskFollowupId')?.value;
       if (commId) {
         const c = comms.find(x => x.id === commId);
         if (c) {
           const sub = [c.date, c.startTime ? fmt12(c.startTime) : ''].filter(Boolean).join(' · ');
-          cards.push(_linkedItemCard(COMM_ICONS[c.type]||'💬', c.title, sub, `openCommModal('${c.id}')`, c.notes||'', `task-comm-${c.id}`, 'renderTaskLinkedSection'));
+          commCards.push(_linkedItemCard(COMM_ICONS[c.type]||'💬', c.title, sub, `openCommModal('${c.id}')`, c.notes||'', `task-comm-${c.id}`, 'renderTaskLinkedSection'));
         }
       }
       if (fuId) {
         const f = followups.find(x => x.id === fuId);
-        if (f) cards.push(_linkedItemCard('📌', f.topic, f.status, `openFollowupModal('${f.id}')`, f.notes||'', `task-fu-${f.id}`, 'renderTaskLinkedSection'));
+        if (f) threadCards.push(_linkedItemCard('📌', f.topic, f.status, `openFollowupModal('${f.id}')`, f.notes||'', `task-fu-${f.id}`, 'renderTaskLinkedSection'));
       }
-      el.innerHTML = _linkedSection(cards);
+      el.innerHTML = _linkedSections([['Meetings', commCards], ['Threads', threadCards]]);
     }
 
     let _mppOpenId = null;
