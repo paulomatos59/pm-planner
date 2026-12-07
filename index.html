@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.58</div>
+      <div class="sidebar-version">v1.11.59</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4912,13 +4912,13 @@ const renderers = {
           (c.notAttendedOccurrences && c.notAttendedOccurrences[today])
         ))
       )
-        .map(c => ({ ...c, _occStatus: getCommTodayStatus(c), _occDone: getCommTodayStatus(c) === 'done' }))
+        .map(c => ({ ...c, _occStatus: getCommTodayStatus(c), _occDone: ['done','not_done','not_attended'].includes(getCommTodayStatus(c)) }))
         .sort((a, b) => {
           const da = a._occDone ? 1 : 0, db = b._occDone ? 1 : 0;
           if (da !== db) return da - db;
           return (a.startTime || '').localeCompare(b.startTime || '');
         });
-      const hasDoneComms = todayComms.some(c => (c._occStatus || 'planned') !== 'planned');
+      const hasDoneComms = todayComms.some(c => ['done','not_done','not_attended'].includes(c._occStatus || 'planned'));
 
       // Ongoing Events: started before today, not yet ended
       const _ongoingEvents = tasks
@@ -4962,8 +4962,8 @@ const renderers = {
       const _isEffDone     = t => t.status === 'Done' || _isRecurDoneToday(t);
       const topTasksActive = topTasks.filter(t => !_isEffDone(t));
       const topTasksDone   = topTasks.filter(t => _isEffDone(t));
-      const todayCommsActive = todayComms.filter(c => (c._occStatus||'planned') === 'planned');
-      const todayCommsDone   = todayComms.filter(c => (c._occStatus||'planned') !== 'planned');
+      const todayCommsActive = todayComms.filter(c => !['done','not_done','not_attended'].includes(c._occStatus||'planned'));
+      const todayCommsDone   = todayComms.filter(c =>  ['done','not_done','not_attended'].includes(c._occStatus||'planned'));
 
       // HIDDEN: Auto tasks from today's meetings
       const autoTasksToday = []; // kept empty while feature is hidden
