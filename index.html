@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.60</div>
+      <div class="sidebar-version">v1.11.61</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -12483,31 +12483,21 @@ const renderers = {
     function refreshFollowupTaskOptions(selectedTaskId = null) {
       const projIds = mppGetIds('followupProjPicker');
       const sel = document.getElementById('followupTaskId');
-      // preserve current selection if no override passed
       const current = selectedTaskId !== null ? selectedTaskId : sel.value;
+      const eligible = tasks
+        .filter(t => !['timeoff','corporate'].includes(t.taskType))
+        .filter(t => projIds.length ? projIds.includes(t.projectId) : true)
+        .sort((a,b) => (a.title||'').localeCompare(b.title||''));
+      const toOpt = t => {
+        const proj  = projects.find(p => p.id === t.projectId);
+        const label = (projIds.length !== 1 && proj) ? `${esc(t.title)} (${esc(proj.name)})` : esc(t.title);
+        return `<option value="${t.id}" ${t.id===current?'selected':''}>${label}</option>`;
+      };
+      const active = eligible.filter(t => t.status !== 'Done');
+      const done   = eligible.filter(t => t.status === 'Done');
       let html = `<option value="">— None —</option>`;
-      if (projIds.length) {
-        const projectTasks = tasks.filter(t => projIds.includes(t.projectId) && !['timeoff','corporate'].includes(t.taskType));
-        if (projectTasks.length) {
-          projectTasks.forEach(t => {
-            const proj = projects.find(p => p.id === t.projectId);
-            const label = projIds.length > 1 && proj ? `${esc(t.title)} (${esc(proj.name)})` : esc(t.title);
-            const sel_ = t.id === current ? 'selected' : '';
-            html += `<option value="${t.id}" ${sel_}>${label}</option>`;
-          });
-        }
-      } else {
-        // No project selected — show all non-done tasks
-        const allTasks = tasks.filter(t => t.status !== 'Done' && !['timeoff','corporate'].includes(t.taskType));
-        if (allTasks.length) {
-          allTasks.forEach(t => {
-            const proj = projects.find(p => p.id === t.projectId);
-            const label = proj ? `${esc(t.title)} (${esc(proj.name)})` : esc(t.title);
-            const sel_ = t.id === current ? 'selected' : '';
-            html += `<option value="${t.id}" ${sel_}>${label}</option>`;
-          });
-        }
-      }
+      if (active.length) html += `<optgroup label="Active">${active.map(toOpt).join('')}</optgroup>`;
+      if (done.length)   html += `<optgroup label="Done">${done.map(toOpt).join('')}</optgroup>`;
       sel.innerHTML = html;
     }
 
