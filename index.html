@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.54</div>
+      <div class="sidebar-version">v1.11.55</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -2185,7 +2185,7 @@
             </div>
           </div>
 
-          <!-- Auto Tasks (Pre Meeting / Followup Meeting) -->
+          <!-- HIDDEN: Auto Tasks (Pre Meeting / Followup Meeting)
           <div id="commAutoTasksSection">
             <div class="comm-modal-section-header" onclick="toggleCommSection('autotasks')">
               <div class="sidebar-section-left">
@@ -2203,6 +2203,7 @@
               <div id="commAutoTaskList" style="margin-top:4px;max-height:300px;overflow-y:auto;padding-right:4px"></div>
             </div>
           </div>
+          END HIDDEN -->
 
           <!-- Occurrences (recurring comms only) -->
           <div id="commOccurrencesSection" style="display:none">
@@ -4936,23 +4937,10 @@ const renderers = {
       const todayCommsActive = todayComms.filter(c => (c._occStatus||'planned') === 'planned');
       const todayCommsDone   = todayComms.filter(c => (c._occStatus||'planned') !== 'planned');
 
-      // Auto tasks from today's meetings
-      const autoTasksToday = [];
-      comms.forEach(c => {
-        if (!((c.date||'')===today || isRecurCommDueToday(c))) return;
-        const state = c.autoTaskState || {};
-        ['pre','followup'].forEach(type => {
-          autoTasksToday.push({
-            _autoTask: true,
-            commId: c.id, occDate: today, type,
-            title: `${c.title} ${type==='pre'?'Pre Meeting':'Followup Meeting'}`,
-            commName: c.title,
-            status: _atStatus(state[today]?.[type])
-          });
-        });
-      });
-      const autoTasksActive = autoTasksToday.filter(a => a.status !== 'Done');
-      const autoTasksDone   = autoTasksToday.filter(a => a.status === 'Done');
+      // HIDDEN: Auto tasks from today's meetings
+      const autoTasksToday = []; // kept empty while feature is hidden
+      const autoTasksActive = [];
+      const autoTasksDone   = [];
 
       const _taskStStyle = {
         'Todo':        { c:'#6b7280', bg:'#f9fafb', b:'#d1d5db' },
@@ -5026,27 +5014,8 @@ const renderers = {
           + '</div>';
       }
 
-      function _autoTaskRowHtml(at) {
-        const icon = at.type === 'pre' ? '📋' : '📝';
-        const isDone = at.status === 'Done';
-        const ss   = _taskStStyle[at.status] || _taskStStyle['Todo'];
-        const opts = ['Todo','In Progress','Done','Delayed','Blocked'].map(s =>
-          '<option value="'+s+'" '+(s===at.status?'selected':'')+'>'+s+'</option>'
-        ).join('');
-        const atStatusSelect = '<select onclick="event.stopPropagation()" onchange="event.stopPropagation();setAutoTaskStatus(\'' + at.commId + '\',\'' + at.occDate + '\',\'' + at.type + '\',this.value)"'
-          + ' style="font-size:10px;font-weight:700;padding:2px 4px;border-radius:4px;cursor:pointer;border:1px solid '+ss.b+';color:'+ss.c+';background:'+ss.bg+';flex-shrink:0">'
-          + opts + '</select>';
-        return '<div class="summary-task-item" style="flex-direction:column;align-items:stretch;cursor:pointer" title="' + esc(at.title) + '" onclick="openCommModal(\'' + at.commId + '\')">'
-          + '<div style="display:flex;align-items:center;gap:6px">'
-          +   '<div class="s-task-dot" style="background:#6366f1;flex-shrink:0;opacity:' + (isDone ? '.4' : '1') + '"></div>'
-          +   '<div class="summary-task-title ' + (isDone ? 'done-title' : '') + '" style="flex:1;white-space:normal;overflow:visible">' + icon + ' ' + esc(at.title) + '</div>'
-          + '</div>'
-          + '<div style="display:flex;align-items:center;gap:6px;margin-top:3px;padding-left:18px">'
-          +   '<span style="font-size:11px;color:var(--text-muted);flex:1;min-width:0">📅 ' + esc(at.commName) + '</span>'
-          +   atStatusSelect
-          + '</div>'
-          + '</div>';
-      }
+      // HIDDEN: function _autoTaskRowHtml(at) { ... }
+      function _autoTaskRowHtml(at) { return ''; }
 
       return `
         <div class="summary-hero" style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap">
@@ -5151,22 +5120,22 @@ const renderers = {
         <div class="summary-grid">
 
           <div class="summary-card" style="padding:0">
-            <div style="padding:16px 18px ${(topTasksDone.length||autoTasksDone.length) ? '8px' : '16px'}">
+            <div style="padding:16px 18px ${topTasksDone.length ? '8px' : '16px'}">
               <div class="summary-card-header">
                 <span class="summary-card-title">Today's Tasks</span>
                 <button class="summary-card-link" onclick="showView('today')">View all →</button>
               </div>
-              ${(topTasks.length === 0 && autoTasksToday.length === 0)
+              ${topTasks.length === 0
                 ? '<div class="summary-empty">🎉 No tasks for today</div>'
-                : (topTasksActive.length || autoTasksActive.length)
-                  ? '<div class="summary-task-list">'+topTasksActive.map(_taskRowHtml).join('')+autoTasksActive.map(_autoTaskRowHtml).join('')+'</div>'
+                : topTasksActive.length
+                  ? '<div class="summary-task-list">'+topTasksActive.map(_taskRowHtml).join('')+'</div>'
                   : ''}
             </div>
-            ${(topTasksDone.length || autoTasksDone.length)
+            ${topTasksDone.length
               ? '<div style="margin:0 18px;border-top:1px solid var(--border)"></div>'
                 + '<div style="padding:6px 18px 16px">'
                 + '<div style="font-size:10px;font-weight:700;color:var(--text-muted);letter-spacing:.05em;text-transform:uppercase;padding:4px 0 4px">Done</div>'
-                + '<div class="summary-task-list">'+topTasksDone.map(_taskRowHtml).join('')+autoTasksDone.map(_autoTaskRowHtml).join('')+'</div>'
+                + '<div class="summary-task-list">'+topTasksDone.map(_taskRowHtml).join('')+'</div>'
                 + '</div>'
               : ''}
           </div>
@@ -10212,8 +10181,7 @@ const renderers = {
       const tasksSection = document.getElementById('commTasksSection');
       tasksSection.style.display = 'block';
       setTimeout(commTasksRender, 0);
-      _autoTaskTab = 'upcoming';
-      setTimeout(renderAutoTasks, 0);
+      // HIDDEN: _autoTaskTab = 'upcoming'; setTimeout(renderAutoTasks, 0);
 
       // ── Occurrences section ──
       const commOccSec = document.getElementById('commOccurrencesSection');
@@ -10764,142 +10732,18 @@ const renderers = {
       return val; // already a string like 'In Progress'
     }
 
-    function setAutoTaskStatus(commId, occDate, type, status) {
-      const c = comms.find(x => x.id === commId);
-      if (!c) return;
-      if (!c.autoTaskState)          c.autoTaskState = {};
-      if (!c.autoTaskState[occDate]) c.autoTaskState[occDate] = {};
-      c.autoTaskState[occDate][type] = status;
-      persistComms();
-      if (editingCommId === commId) renderAutoTasks();
-      else showView(currentView);
-    }
-
-    function switchAutoTaskTab(tab) {
-      _autoTaskTab = tab;
-      document.getElementById('autoTaskTabUpcoming')?.classList.toggle('active', tab === 'upcoming');
-      document.getElementById('autoTaskTabPast')?.classList.toggle('active', tab === 'past');
-      renderAutoTasks();
-    }
-
-    function renderAutoTasks() {
-      if (!editingCommId) return;
-      const c = comms.find(x => x.id === editingCommId);
-      const list  = document.getElementById('commAutoTaskList');
-      const label = document.getElementById('commAutoTaskCountLabel');
-      if (!list) return;
-
-      const state   = c?.autoTaskState || {};
-      const title   = (c?.title || 'Meeting').trim();
-      const preName = `${title} Pre Meeting`;
-      const fuName  = `${title} Followup Meeting`;
-      const pad2    = n => String(n).padStart(2, '0');
-      const toStr   = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
-      const todayD  = toStr(new Date());
-
-      // Build ALL occurrence dates
-      let allDates = [];
-      if (c?.recurrence?.freq) {
-        const cap90 = new Date(); cap90.setDate(cap90.getDate() + 90);
-        const maxDate = c.recurrence.endDate || toStr(cap90);
-        // For past tab: also look back 8 weeks
-        const back8w = new Date(); back8w.setDate(back8w.getDate() - 56);
-        const minDate = toStr(back8w);
-        const farDate = c.recurrence.endDate || toStr(cap90);
-        allDates = getAllOccurrences(c, 'date', farDate).filter(d => d >= minDate);
-      } else if (c?.date) {
-        allDates = [c.date];
-      }
-
-      if (!c || allDates.length === 0) {
-        list.innerHTML = '<div style="font-size:12px;color:var(--text-muted);padding:6px 0">Set a date to generate auto tasks.</div>';
-        if (label) label.textContent = '';
-        return;
-      }
-
-      // Filter by tab
-      const isRecurring = !!(c.recurrence?.freq);
-      let dates;
-      if (!isRecurring) {
-        dates = allDates; // single meeting always shows
-      } else if (_autoTaskTab === 'past') {
-        dates = allDates.filter(d => d < todayD).reverse(); // most recent first
-      } else {
-        dates = allDates.filter(d => d >= todayD);
-      }
-
-      // Overall progress label (all dates, not filtered)
-      const total = allDates.length * 2;
-      const done  = allDates.reduce((n, d) => n + (_atStatus(state[d]?.pre)==='Done'?1:0) + (_atStatus(state[d]?.followup)==='Done'?1:0), 0);
-      if (label) label.textContent = total ? `${done}/${total}` : '';
-
-      const _atSts = ['Todo','In Progress','Done','Delayed','Blocked'];
-      const _atStStyle = {
-        'Todo':        { c:'#6b7280', bg:'#f9fafb', b:'#d1d5db' },
-        'In Progress': { c:'#2563eb', bg:'#eff6ff', b:'#93c5fd' },
-        'Done':        { c:'#16a34a', bg:'#f0fdf4', b:'#86efac' },
-        'Delayed':     { c:'#d97706', bg:'#fffbeb', b:'#fcd34d' },
-        'Blocked':     { c:'#dc2626', bg:'#fef2f2', b:'#fca5a5' },
-      };
-      const renderRow = (occDate, type) => {
-        const st     = _atStatus(state[occDate]?.[type]);
-        const isDone = st === 'Done';
-        const name   = type === 'pre' ? preName : fuName;
-        const icon   = type === 'pre' ? '📋' : '📝';
-        const ss     = _atStStyle[st] || _atStStyle['Todo'];
-        const opts   = _atSts.map(s => `<option value="${s}"${s===st?' selected':''}>${s}</option>`).join('');
-        return `<div class="subtask-item-modal" style="background:rgba(99,102,241,0.04);border-radius:6px;margin-bottom:3px;padding:5px 8px">
-          <div class="task-checkbox ${isDone ? 'checked' : ''}" style="width:17px;height:17px;flex-shrink:0"
-               onclick="toggleAutoTask('${occDate}','${type}')"></div>
-          <span class="subtask-modal-title ${isDone ? 'done-title' : ''}" style="font-size:12.5px;flex:1;min-width:0">${icon} ${esc(name)}</span>
-          <select onclick="event.stopPropagation()" onchange="event.stopPropagation();setAutoTaskStatus('${editingCommId}','${occDate}','${type}',this.value)"
-            style="font-size:10px;font-weight:700;padding:2px 4px;border-radius:4px;cursor:pointer;border:1px solid ${ss.b};color:${ss.c};background:${ss.bg};flex-shrink:0">${opts}</select>
-        </div>`;
-      };
-
-      if (dates.length === 0) {
-        list.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:6px 0">No ${_autoTaskTab} occurrences.</div>`;
-        return;
-      }
-
-      if (isRecurring) {
-        list.innerHTML = dates.map(d => {
-          const dLabel = new Date(d + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-          const dDone  = (_atStatus(state[d]?.pre)==='Done'?1:0) + (_atStatus(state[d]?.followup)==='Done'?1:0);
-          return `<div style="margin-bottom:10px">
-            <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);padding:4px 0 3px;display:flex;align-items:center;gap:6px">
-              <span>${dLabel}</span>
-              <span style="color:${dDone===2?'var(--success)':'var(--border)'}">✓ ${dDone}/2</span>
-            </div>
-            ${renderRow(d,'pre')}${renderRow(d,'followup')}
-          </div>`;
-        }).join('');
-      } else {
-        list.innerHTML = renderRow(dates[0], 'pre') + renderRow(dates[0], 'followup');
-      }
-    }
-
-    function toggleAutoTask(occDate, type) {
-      const c = comms.find(x => x.id === editingCommId);
-      if (!c) return;
-      if (!c.autoTaskState)          c.autoTaskState = {};
-      if (!c.autoTaskState[occDate]) c.autoTaskState[occDate] = {};
-      const cur = _atStatus(c.autoTaskState[occDate][type]);
-      c.autoTaskState[occDate][type] = cur === 'Done' ? 'Todo' : 'Done';
-      persistComms();
-      renderAutoTasks();
-    }
-
-    function toggleAutoTaskFromSummary(commId, occDate, type) {
-      const c = comms.find(x => x.id === commId);
-      if (!c) return;
-      if (!c.autoTaskState)          c.autoTaskState = {};
-      if (!c.autoTaskState[occDate]) c.autoTaskState[occDate] = {};
-      const cur = _atStatus(c.autoTaskState[occDate][type]);
-      c.autoTaskState[occDate][type] = cur === 'Done' ? 'Todo' : 'Done';
-      persistComms();
-      showView(currentView);
-    }
+    /* HIDDEN: Auto Tasks functions — re-enable by uncommenting
+    function setAutoTaskStatus(commId, occDate, type, status) { ... }
+    function switchAutoTaskTab(tab) { ... }
+    function renderAutoTasks() { ... }
+    function toggleAutoTask(occDate, type) { ... }
+    function toggleAutoTaskFromSummary(commId, occDate, type) { ... }
+    END HIDDEN */
+    function setAutoTaskStatus() {}
+    function switchAutoTaskTab() {}
+    function renderAutoTasks() {}
+    function toggleAutoTask() {}
+    function toggleAutoTaskFromSummary() {}
 
     function commTaskToggle(taskId) {
       const t = tasks.find(x => x.id === taskId);
@@ -12825,7 +12669,7 @@ const renderers = {
        COMM MODAL COLLAPSE / EXPAND
     ============================== */
     let commSectionState = { notes: true, tasks: true, autotasks: true, occurrences: true };
-    let _autoTaskTab = 'upcoming'; // 'upcoming' | 'past'
+    let _autoTaskTab = 'upcoming'; // HIDDEN: used by auto tasks feature
 
     function toggleCommSection(name) {
       commSectionState[name] = !commSectionState[name];
