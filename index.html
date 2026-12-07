@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.63</div>
+      <div class="sidebar-version">v1.11.64</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -12575,15 +12575,60 @@ const renderers = {
       if (typeof window[renderFn] === 'function') window[renderFn]();
     }
 
+    function saveLinkedItemDesc(expandKey) {
+      const el = document.getElementById('linked-desc-' + expandKey);
+      if (!el) return;
+      const html = el.innerHTML.trim();
+      let saved = false;
+      if (expandKey.startsWith('fu-task-')) {
+        const id = expandKey.slice('fu-task-'.length);
+        const t = tasks.find(x => x.id === id);
+        if (t) { t.description = html; persistTasks(); saved = true; }
+      } else if (expandKey.startsWith('fu-comm-')) {
+        const id = expandKey.slice('fu-comm-'.length);
+        const c = comms.find(x => x.id === id);
+        if (c) { c.notes = html; persistComms(); saved = true; }
+      } else if (expandKey.startsWith('task-comm-')) {
+        const id = expandKey.slice('task-comm-'.length);
+        const c = comms.find(x => x.id === id);
+        if (c) { c.notes = html; persistComms(); saved = true; }
+      } else if (expandKey.startsWith('task-fu-')) {
+        const id = expandKey.slice('task-fu-'.length);
+        const f = followups.find(x => x.id === id);
+        if (f) { f.notes = html; persistFollowups(); saved = true; }
+      } else if (expandKey.startsWith('comm-fu-')) {
+        const id = expandKey.slice('comm-fu-'.length);
+        const f = followups.find(x => x.id === id);
+        if (f) { f.notes = html; persistFollowups(); saved = true; }
+      }
+      if (saved) {
+        const btn = document.getElementById('linked-save-' + expandKey);
+        if (btn) {
+          btn.textContent = '✓ Saved';
+          btn.style.color = '#16a34a';
+          btn.style.borderColor = '#16a34a';
+          setTimeout(() => { btn.textContent = 'Save'; btn.style.color = ''; btn.style.borderColor = ''; }, 1800);
+        }
+        _notifyMainWindow();
+      }
+    }
+
     function _linkedItemCard(icon, title, sub, openFn, descHtml, expandKey, renderFn) {
       const hasDesc = descHtml && descHtml.replace(/<[^>]*>/g,'').trim().length > 0;
       const isExp   = !!_linkedExpanded[expandKey];
       const chevron = isExp ? '▾' : '▸';
-      const toggleBtn = hasDesc
-        ? `<button onclick="event.stopPropagation();toggleLinkedExpand('${expandKey}','${renderFn}')" style="background:none;border:none;cursor:pointer;padding:0 4px 0 0;font-size:12px;color:var(--text-muted);line-height:1;flex-shrink:0">${chevron}</button>`
-        : `<span style="display:inline-block;width:16px;flex-shrink:0"></span>`;
-      const expandedBlock = (isExp && hasDesc)
-        ? `<div style="margin-top:5px;padding:8px 10px;background:var(--bg-secondary,var(--bg));border:1px solid var(--border);border-radius:6px;font-size:12px;line-height:1.5;color:var(--text);max-height:200px;overflow-y:auto">${descHtml}</div>`
+      const toggleBtn = `<button onclick="event.stopPropagation();toggleLinkedExpand('${expandKey}','${renderFn}')" style="background:none;border:none;cursor:pointer;padding:0 4px 0 0;font-size:12px;color:var(--text-muted);line-height:1;flex-shrink:0">${hasDesc ? chevron : '·'}</button>`;
+      const expandedBlock = isExp
+        ? `<div style="margin-top:5px;border:1px solid var(--border);border-radius:6px;overflow:hidden">
+            <div id="linked-desc-${expandKey}" contenteditable="true" spellcheck="false"
+              style="padding:8px 10px;background:var(--bg-secondary,var(--bg));font-size:12px;line-height:1.6;color:var(--text);max-height:240px;overflow-y:auto;outline:none;min-height:${hasDesc?'auto':'36px'}"
+              oninput="document.getElementById('linked-save-${expandKey}')&&(document.getElementById('linked-save-${expandKey}').style.opacity='1')"
+            >${descHtml||'<span style="color:var(--text-muted);font-style:italic">No description — click to add...</span>'}</div>
+            <div style="display:flex;justify-content:flex-end;padding:4px 8px;background:var(--bg);border-top:1px solid var(--border)">
+              <button id="linked-save-${expandKey}" onclick="saveLinkedItemDesc('${expandKey}')"
+                style="font-size:10px;font-weight:600;padding:2px 10px;border-radius:4px;border:1px solid var(--border);background:var(--bg);color:var(--text-muted);cursor:pointer;opacity:0.6;transition:opacity .15s,color .15s,border-color .15s">Save</button>
+            </div>
+          </div>`
         : '';
       return `<div style="margin-bottom:6px">
         <div class="subtask-item-modal" style="cursor:default">
