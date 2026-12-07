@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.61</div>
+      <div class="sidebar-version">v1.11.62</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -1886,6 +1886,7 @@
               <div class="rte-attachments" id="rteAttachments"></div>
             </div>
           </div>
+          <div id="taskLinkedSection"></div>
 
           <!-- Subtasks -->
           <div id="subtasksSection" style="display:none">
@@ -1987,14 +1988,14 @@
 
           <div class="form-group">
             <label class="form-label">Linked Meeting</label>
-            <select class="form-select" id="taskCommId" onchange="scheduleDraftSave('task')">
+            <select class="form-select" id="taskCommId" onchange="scheduleDraftSave('task');renderTaskLinkedSection()">
               <option value="">— None —</option>
             </select>
           </div>
 
           <div class="form-group">
             <label class="form-label">Linked Thread</label>
-            <select class="form-select" id="taskFollowupId" onchange="scheduleDraftSave('task')">
+            <select class="form-select" id="taskFollowupId" onchange="scheduleDraftSave('task');renderTaskLinkedSection()"
               <option value="">— None —</option>
             </select>
           </div>
@@ -2182,6 +2183,7 @@
             </div>
             </div><!-- /comm-section-notes -->
           </div><!-- /notes collapsible wrapper -->
+          <div id="commLinkedSection"></div>
 
           <!-- Linked Tasks -->
           <div id="commTasksSection" style="display:none">
@@ -2309,7 +2311,7 @@
 
           <div class="form-group">
             <label class="form-label">Linked Thread</label>
-            <select class="form-select" id="commFollowupId" onchange="scheduleDraftSave('comm')">
+            <select class="form-select" id="commFollowupId" onchange="scheduleDraftSave('comm');renderCommLinkedSection()"
               <option value="">— None —</option>
             </select>
           </div>
@@ -2749,6 +2751,7 @@
                    onkeyup="fuRteUpdateToolbar()" onmouseup="fuRteUpdateToolbar()" onfocus="fuRteUpdateToolbar()" onclick="fuRteCloseColorPicker()" oninput="scheduleDraftSave('followup')"></div>
             </div>
           </div>
+          <div id="followupLinkedSection"></div>
         </div>
 
         <!-- ── Right: sidebar ── -->
@@ -2784,14 +2787,14 @@
 
           <div class="form-group" id="followupTaskGroup">
             <label class="form-label">Linked Task</label>
-            <select class="form-select" id="followupTaskId">
+            <select class="form-select" id="followupTaskId" onchange="scheduleDraftSave('followup');renderFollowupLinkedSection()">
               <option value="">— None —</option>
             </select>
           </div>
 
           <div class="form-group">
             <label class="form-label">Linked Meeting</label>
-            <select class="form-select" id="followupCommId" onchange="scheduleDraftSave('followup')">
+            <select class="form-select" id="followupCommId" onchange="scheduleDraftSave('followup');renderFollowupLinkedSection()"
               <option value="">— None —</option>
             </select>
           </div>
@@ -10307,6 +10310,7 @@ const renderers = {
 
       // Linked Thread
       refreshCommFollowupOptions(c?.followupId || null);
+      setTimeout(renderCommLinkedSection, 0);
 
       // Tasks section — available even for a new (unsaved) comm, since tasks
       // link via commId and are persisted independently of the comm record.
@@ -11876,6 +11880,7 @@ const renderers = {
       // Linked Meeting & Thread
       refreshTaskCommOptions(t?.commId || null);
       refreshTaskFollowupOptions(t?.followupId || null);
+      setTimeout(renderTaskLinkedSection, 0);
 
       // ── Thread Action section ──
       const linkedFu = id ? followups.find(f => f.taskId === id) : null;
@@ -12562,6 +12567,77 @@ const renderers = {
       sel.innerHTML = html;
     }
 
+    // ── Linked-items visual panels ──
+    function _linkedItemCard(icon, title, sub, onclick, color) {
+      return `<div class="subtask-item-modal" style="cursor:pointer;margin-bottom:5px" onclick="${onclick}">
+        <span style="font-size:15px;line-height:1;flex-shrink:0">${icon}</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(title)}</div>
+          ${sub ? `<div style="font-size:11px;color:var(--text-muted);margin-top:1px">${sub}</div>` : ''}
+        </div>
+        <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;background:${color||'var(--bg)'};color:var(--text-muted);border:1px solid var(--border);flex-shrink:0;white-space:nowrap">Open ↗</span>
+      </div>`;
+    }
+
+    function _linkedSection(cards) {
+      if (!cards.length) return '';
+      return `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">`
+        + `<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:6px">Linked</div>`
+        + cards.join('') + `</div>`;
+    }
+
+    function renderFollowupLinkedSection() {
+      const el = document.getElementById('followupLinkedSection');
+      if (!el) return;
+      const cards = [];
+      const taskId = document.getElementById('followupTaskId')?.value;
+      const commId = document.getElementById('followupCommId')?.value;
+      if (taskId) {
+        const t = tasks.find(x => x.id === taskId);
+        if (t) cards.push(_linkedItemCard('📋', t.title, t.status, `openTaskModal('${t.id}')`));
+      }
+      if (commId) {
+        const c = comms.find(x => x.id === commId);
+        if (c) {
+          const sub = [c.date, c.startTime ? fmt12(c.startTime) : ''].filter(Boolean).join(' · ');
+          cards.push(_linkedItemCard(COMM_ICONS[c.type]||'💬', c.title, sub, `openCommModal('${c.id}')`));
+        }
+      }
+      el.innerHTML = _linkedSection(cards);
+    }
+
+    function renderCommLinkedSection() {
+      const el = document.getElementById('commLinkedSection');
+      if (!el) return;
+      const cards = [];
+      const fuId = document.getElementById('commFollowupId')?.value;
+      if (fuId) {
+        const f = followups.find(x => x.id === fuId);
+        if (f) cards.push(_linkedItemCard('📌', f.topic, f.status, `openFollowupModal('${f.id}')`));
+      }
+      el.innerHTML = _linkedSection(cards);
+    }
+
+    function renderTaskLinkedSection() {
+      const el = document.getElementById('taskLinkedSection');
+      if (!el) return;
+      const cards = [];
+      const commId = document.getElementById('taskCommId')?.value;
+      const fuId   = document.getElementById('taskFollowupId')?.value;
+      if (commId) {
+        const c = comms.find(x => x.id === commId);
+        if (c) {
+          const sub = [c.date, c.startTime ? fmt12(c.startTime) : ''].filter(Boolean).join(' · ');
+          cards.push(_linkedItemCard(COMM_ICONS[c.type]||'💬', c.title, sub, `openCommModal('${c.id}')`));
+        }
+      }
+      if (fuId) {
+        const f = followups.find(x => x.id === fuId);
+        if (f) cards.push(_linkedItemCard('📌', f.topic, f.status, `openFollowupModal('${f.id}')`));
+      }
+      el.innerHTML = _linkedSection(cards);
+    }
+
     let _mppOpenId = null;
 
     function _mppCheckRow(containerId, p, selected, indent) {
@@ -12690,6 +12766,7 @@ const renderers = {
       mppInit('followupProjPicker', f?.projectIds || (preId ? [preId] : []));
       refreshFollowupTaskOptions(f?.taskId || null);
       refreshFollowupCommOptions(f?.commId || null);
+      setTimeout(renderFollowupLinkedSection, 0);
 
       document.getElementById('followupModal').classList.remove('hidden');
       setTimeout(() => {
