@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.52</div>
+      <div class="sidebar-version">v1.11.53</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -2232,7 +2232,11 @@
             <label class="form-label">Status</label>
             <select class="form-select" id="commStatus" onchange="scheduleDraftSave('comm')">
               <option value="Planned">📅 Planned</option>
+              <option value="Prep Done">📋 Prep Done</option>
               <option value="Done">✅ Done</option>
+              <option value="Need Followup">🔁 Need Followup</option>
+              <option value="Canceled">✕ Canceled</option>
+              <option value="Not Attended">✕ Not Attended</option>
             </select>
           </div>
 
@@ -4854,14 +4858,18 @@ const renderers = {
       // Today's comms — annotate recurring occurrences with today's status
       const getCommTodayStatus = c => {
         if (c.recurrence && c.recurrence.freq) {
-          if (c.completedOccurrences   && c.completedOccurrences[today])   return 'done';
-          if (c.notDoneOccurrences     && c.notDoneOccurrences[today])     return 'not_done';
-          if (c.notAttendedOccurrences && c.notAttendedOccurrences[today]) return 'not_attended';
+          if (c.completedOccurrences      && c.completedOccurrences[today])      return 'done';
+          if (c.notDoneOccurrences        && c.notDoneOccurrences[today])        return 'not_done';
+          if (c.notAttendedOccurrences    && c.notAttendedOccurrences[today])    return 'not_attended';
+          if (c.prepDoneOccurrences       && c.prepDoneOccurrences[today])       return 'prep_done';
+          if (c.needFollowupOccurrences   && c.needFollowupOccurrences[today])   return 'need_followup';
           return 'planned';
         }
         return c.status === 'Done' ? 'done'
              : c.status === 'Canceled' ? 'not_done'
              : c.status === 'Not Attended' ? 'not_attended'
+             : c.status === 'Prep Done' ? 'prep_done'
+             : c.status === 'Need Followup' ? 'need_followup'
              : 'planned';
       };
       const todayComms = comms.filter(c =>
@@ -4989,10 +4997,10 @@ const renderers = {
         const linked  = (c.projectId  ? projects.find(p => p.id === c.projectId)  : null)
                       || (c.personalId ? projects.find(p => p.id === c.personalId) : null);
         const st      = c._occStatus || 'planned';
-        const stIcon  = st==='done'?'✅':st==='not_done'?'✕':st==='not_attended'?'✕':icon;
-        const stColor = st==='done'?'#16a34a':st==='not_done'?'#6b7280':st==='not_attended'?'#d97706':'#2563eb';
-        const stBg    = st==='done'?'#f0fdf4':st==='not_done'?'#f3f4f6':st==='not_attended'?'#fffbeb':'#eff6ff';
-        const stBdr   = st==='done'?'#bbf7d0':st==='not_done'?'#d1d5db':st==='not_attended'?'#fde68a':'#bfdbfe';
+        const stIcon  = st==='done'?'✅':st==='not_done'?'✕':st==='not_attended'?'✕':st==='prep_done'?'📋':st==='need_followup'?'🔁':icon;
+        const stColor = st==='done'?'#16a34a':st==='not_done'?'#6b7280':st==='not_attended'?'#d97706':st==='prep_done'?'#b45309':st==='need_followup'?'#7c3aed':'#2563eb';
+        const stBg    = st==='done'?'#f0fdf4':st==='not_done'?'#f3f4f6':st==='not_attended'?'#fffbeb':st==='prep_done'?'#fef3c7':st==='need_followup'?'#f5f3ff':'#eff6ff';
+        const stBdr   = st==='done'?'#bbf7d0':st==='not_done'?'#d1d5db':st==='not_attended'?'#fde68a':st==='prep_done'?'#fcd34d':st==='need_followup'?'#ddd6fe':'#bfdbfe';
         const detailParts = [];
         if (timeStr) detailParts.push('⏱ ' + timeStr);
         if (linked)  detailParts.push(esc(linked.name));
@@ -5001,6 +5009,8 @@ const renderers = {
           + ' style="font-size:10px;font-weight:700;padding:2px 4px;border-radius:4px;cursor:pointer;border:1px solid '+stBdr+';color:'+stColor+';background:'+stBg+';flex-shrink:0">'
           +   '<option value="planned" '+(st==='planned'?'selected':'')+'>📅 Planned</option>'
           +   '<option value="done" '+(st==='done'?'selected':'')+'>✅ Done</option>'
+          +   '<option value="prep_done" '+(st==='prep_done'?'selected':'')+'>📋 Prep Done</option>'
+          +   '<option value="need_followup" '+(st==='need_followup'?'selected':'')+'>🔁 Need Followup</option>'
           +   '<option value="not_done" '+(st==='not_done'?'selected':'')+'>✕ Canceled</option>'
           +   '<option value="not_attended" '+(st==='not_attended'?'selected':'')+'>✕ Not Attended</option>'
           + '</select>';
@@ -11341,12 +11351,14 @@ const renderers = {
 
       function occRowHtml(origDate) {
         const actualDate    = overrides[origDate] || origDate;
-        const isDone        = !!comp[actualDate];
-        const isNotDone     = !!notDone[actualDate];
-        const isNotAttended = !!notAttended[actualDate];
-        const curStatus = isDone ? 'done' : isNotDone ? 'not_done' : isNotAttended ? 'not_attended' : 'planned';
-        const statusColor = isDone ? '#16a34a' : isNotDone ? '#6b7280' : isNotAttended ? '#d97706' : '#2563eb';
-        const statusBg    = isDone ? '#f0fdf4' : isNotDone ? '#f3f4f6' : isNotAttended ? '#fffbeb' : '#eff6ff';
+        const isPrepDone      = !!(obj.prepDoneOccurrences     && obj.prepDoneOccurrences[actualDate]);
+        const isNeedFollowup  = !!(obj.needFollowupOccurrences && obj.needFollowupOccurrences[actualDate]);
+        const isDone          = !!comp[actualDate];
+        const isNotDone       = !!notDone[actualDate];
+        const isNotAttended   = !!notAttended[actualDate];
+        const curStatus = isDone ? 'done' : isNotDone ? 'not_done' : isNotAttended ? 'not_attended' : isPrepDone ? 'prep_done' : isNeedFollowup ? 'need_followup' : 'planned';
+        const statusColor = isDone ? '#16a34a' : isNotDone ? '#6b7280' : isNotAttended ? '#d97706' : isPrepDone ? '#b45309' : isNeedFollowup ? '#7c3aed' : '#2563eb';
+        const statusBg    = isDone ? '#f0fdf4' : isNotDone ? '#f3f4f6' : isNotAttended ? '#fffbeb' : isPrepDone ? '#fef3c7' : isNeedFollowup ? '#f5f3ff' : '#eff6ff';
         const checkClass  = isDone ? 'checked' : isNotDone ? 'not-done' : isNotAttended ? 'not-attended' : '';
         const checkIcon   = isDone ? '✓' : (isNotDone || isNotAttended) ? '✕' : '';
         const crossedCls  = (isDone || isNotDone || isNotAttended) ? 'crossed' : '';
@@ -11360,8 +11372,10 @@ const renderers = {
               style="font-size:11px;font-weight:600;padding:1px 4px;border-radius:4px;border:1px solid ${statusColor};color:${statusColor};background:${statusBg};cursor:pointer"
               onclick="event.stopPropagation()"
               onchange="event.stopPropagation();${setFn}('${obj.id}','${actualDate}',this.value)">
-              <option value="planned"      ${curStatus==='planned'     ?'selected':''}>📅 Planned</option>
+              <option value="planned"       ${curStatus==='planned'      ?'selected':''}>📅 Planned</option>
+              <option value="prep_done"    ${curStatus==='prep_done'   ?'selected':''}>📋 Prep Done</option>
               <option value="done"         ${curStatus==='done'        ?'selected':''}>✅ Done</option>
+              <option value="need_followup"${curStatus==='need_followup'?'selected':''}>🔁 Need Followup</option>
               <option value="not_done"     ${curStatus==='not_done'    ?'selected':''}>✕ Canceled</option>
               <option value="not_attended" ${curStatus==='not_attended'?'selected':''}>✕ Not Attended</option>
             </select>
@@ -11373,10 +11387,12 @@ const renderers = {
       let historyRows  = [];
       for (const origDate of allOccs) {
         const actualDate    = overrides[origDate] || origDate;
-        const isDone        = !!comp[actualDate];
-        const isNotDone     = !!notDone[actualDate];
-        const isNotAttended = !!notAttended[actualDate];
-        const isPast = actualDate < today && (isDone || isNotDone || isNotAttended);
+        const isDone          = !!comp[actualDate];
+        const isNotDone       = !!notDone[actualDate];
+        const isNotAttended   = !!notAttended[actualDate];
+        const isPrepDone2     = !!(obj.prepDoneOccurrences     && obj.prepDoneOccurrences[actualDate]);
+        const isNeedFollowup2 = !!(obj.needFollowupOccurrences && obj.needFollowupOccurrences[actualDate]);
+        const isPast = actualDate < today && (isDone || isNotDone || isNotAttended || isPrepDone2 || isNeedFollowup2);
         if (isPast) {
           historyRows.push(origDate);
         } else {
@@ -11468,15 +11484,21 @@ const renderers = {
     function setCommOccurrenceStatus(commId, dateStr, status) {
       const c = comms.find(x => x.id === commId);
       if (!c) return;
-      if (!c.completedOccurrences)   c.completedOccurrences   = {};
-      if (!c.notDoneOccurrences)     c.notDoneOccurrences     = {};
-      if (!c.notAttendedOccurrences) c.notAttendedOccurrences = {};
+      if (!c.completedOccurrences)    c.completedOccurrences    = {};
+      if (!c.notDoneOccurrences)      c.notDoneOccurrences      = {};
+      if (!c.notAttendedOccurrences)  c.notAttendedOccurrences  = {};
+      if (!c.prepDoneOccurrences)     c.prepDoneOccurrences     = {};
+      if (!c.needFollowupOccurrences) c.needFollowupOccurrences = {};
       delete c.completedOccurrences[dateStr];
       delete c.notDoneOccurrences[dateStr];
       delete c.notAttendedOccurrences[dateStr];
-      if (status === 'done')         c.completedOccurrences[dateStr]   = new Date().toISOString();
-      if (status === 'not_done')     c.notDoneOccurrences[dateStr]     = new Date().toISOString();
-      if (status === 'not_attended') c.notAttendedOccurrences[dateStr] = new Date().toISOString();
+      delete c.prepDoneOccurrences[dateStr];
+      delete c.needFollowupOccurrences[dateStr];
+      if (status === 'done')          c.completedOccurrences[dateStr]    = new Date().toISOString();
+      if (status === 'not_done')      c.notDoneOccurrences[dateStr]      = new Date().toISOString();
+      if (status === 'not_attended')  c.notAttendedOccurrences[dateStr]  = new Date().toISOString();
+      if (status === 'prep_done')     c.prepDoneOccurrences[dateStr]     = new Date().toISOString();
+      if (status === 'need_followup') c.needFollowupOccurrences[dateStr] = new Date().toISOString();
       c.updatedAt = new Date().toISOString();
       persistComms();
       renderCommOccurrences(commId);
@@ -11502,19 +11524,27 @@ const renderers = {
       if (!c) return;
       const today = todayStr();
       if (c.recurrence && c.recurrence.freq) {
-        if (!c.completedOccurrences)   c.completedOccurrences   = {};
-        if (!c.notDoneOccurrences)     c.notDoneOccurrences     = {};
-        if (!c.notAttendedOccurrences) c.notAttendedOccurrences = {};
+        if (!c.completedOccurrences)    c.completedOccurrences    = {};
+        if (!c.notDoneOccurrences)      c.notDoneOccurrences      = {};
+        if (!c.notAttendedOccurrences)  c.notAttendedOccurrences  = {};
+        if (!c.prepDoneOccurrences)     c.prepDoneOccurrences     = {};
+        if (!c.needFollowupOccurrences) c.needFollowupOccurrences = {};
         delete c.completedOccurrences[today];
         delete c.notDoneOccurrences[today];
         delete c.notAttendedOccurrences[today];
-        if (status === 'done')         c.completedOccurrences[today]   = new Date().toISOString();
-        if (status === 'not_done')     c.notDoneOccurrences[today]     = new Date().toISOString();
-        if (status === 'not_attended') c.notAttendedOccurrences[today] = new Date().toISOString();
+        delete c.prepDoneOccurrences[today];
+        delete c.needFollowupOccurrences[today];
+        if (status === 'done')          c.completedOccurrences[today]    = new Date().toISOString();
+        if (status === 'not_done')      c.notDoneOccurrences[today]      = new Date().toISOString();
+        if (status === 'not_attended')  c.notAttendedOccurrences[today]  = new Date().toISOString();
+        if (status === 'prep_done')     c.prepDoneOccurrences[today]     = new Date().toISOString();
+        if (status === 'need_followup') c.needFollowupOccurrences[today] = new Date().toISOString();
       } else {
         c.status = status === 'done' ? 'Done'
                  : status === 'not_done' ? 'Canceled'
                  : status === 'not_attended' ? 'Not Attended'
+                 : status === 'prep_done' ? 'Prep Done'
+                 : status === 'need_followup' ? 'Need Followup'
                  : 'Planned';
       }
       c.updatedAt = new Date().toISOString();
