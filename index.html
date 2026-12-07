@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.56</div>
+      <div class="sidebar-version">v1.11.57</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -2764,6 +2764,13 @@
           <div class="form-group" id="followupTaskGroup">
             <label class="form-label">Linked Task</label>
             <select class="form-select" id="followupTaskId">
+              <option value="">— None —</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Linked Meeting</label>
+            <select class="form-select" id="followupCommId" onchange="scheduleDraftSave('followup')">
               <option value="">— None —</option>
             </select>
           </div>
@@ -11703,6 +11710,7 @@ const renderers = {
           status:   document.getElementById('followupStatus').value,
           priority: document.getElementById('followupPriority').value,
           dueDate:  document.getElementById('followupDueDate').value,
+          commId:   document.getElementById('followupCommId').value || null,
         };
       } else if (type === 'note') {
         data = {
@@ -11765,6 +11773,7 @@ const renderers = {
           if (d.status)   document.getElementById('followupStatus').value   = d.status;
           if (d.priority) document.getElementById('followupPriority').value = d.priority;
           if (d.dueDate)  document.getElementById('followupDueDate').value  = d.dueDate;
+          if (d.commId)   { refreshFollowupCommOptions(d.commId); }
         } else if (type === 'note') {
           if (d.title)   document.getElementById('noteTitle').value      = d.title;
           if (d.content) document.getElementById('noteContent').innerHTML = d.content;
@@ -12469,6 +12478,20 @@ const renderers = {
       sel.innerHTML = html;
     }
 
+    function refreshFollowupCommOptions(selectedCommId = null) {
+      const sel = document.getElementById('followupCommId');
+      if (!sel) return;
+      const current = selectedCommId !== null ? selectedCommId : sel.value;
+      let html = `<option value="">— None —</option>`;
+      const sortedComms = [...comms].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      sortedComms.forEach(c => {
+        const dateLabel = c.date ? ` (${c.date})` : '';
+        const sel_ = c.id === current ? 'selected' : '';
+        html += `<option value="${c.id}" ${sel_}>${esc(c.title)}${dateLabel}</option>`;
+      });
+      sel.innerHTML = html;
+    }
+
     let _mppOpenId = null;
 
     function _mppCheckRow(containerId, p, selected, indent) {
@@ -12596,6 +12619,7 @@ const renderers = {
       document.getElementById('followupTopic').style.borderColor    = '';
       mppInit('followupProjPicker', f?.projectIds || (preId ? [preId] : []));
       refreshFollowupTaskOptions(f?.taskId || null);
+      refreshFollowupCommOptions(f?.commId || null);
 
       document.getElementById('followupModal').classList.remove('hidden');
       setTimeout(() => {
@@ -12624,6 +12648,7 @@ const renderers = {
         projectId: mppGetIds('followupProjPicker')[0] || '',
         projectIds: mppGetIds('followupProjPicker'),
         taskId:    document.getElementById('followupTaskId').value || null,
+        commId:    document.getElementById('followupCommId').value || null,
         priority:  document.getElementById('followupPriority').value,
         dueDate:   document.getElementById('followupDueDate').value || null,
         notes:     document.getElementById('followupNotes').innerHTML.trim(),
