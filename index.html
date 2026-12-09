@@ -1740,7 +1740,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.78</div>
+      <div class="sidebar-version">v1.11.79</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4053,35 +4053,26 @@
           const nextLine = document.createElement('div');
           nextLine.innerHTML = '&#8203;';
 
-          // If cursor is inside a list item, insert AFTER the list (not inside the <li>)
-          let liEl = null;
-          let checkN = sel.getRangeAt(0).startContainer;
-          while (checkN && checkN !== editor) {
-            if (checkN.nodeName === 'LI') { liEl = checkN; break; }
-            checkN = checkN.parentNode;
+          // Find the top-level block that is a direct child of the editor
+          // This handles both plain text and cursor-inside-list cases
+          let topBlock = sel.getRangeAt(0).startContainer;
+          while (topBlock.parentNode && topBlock.parentNode !== editor) {
+            topBlock = topBlock.parentNode;
           }
-
-          if (liEl) {
-            const listEl = liEl.parentNode;        // <ul> or <ol>
-            const listParent = listEl.parentNode;
-            const afterList = listEl.nextSibling;
-            // Remove the empty trigger li (or leave it if it has other content)
-            if (!liEl.textContent.trim()) {
-              liEl.remove();
-              if (!listEl.children.length) listEl.remove();
-            }
-            const ref = listEl.isConnected ? listEl.nextSibling : afterList;
-            if (ref) {
-              listParent.insertBefore(hr,          ref);
-              listParent.insertBefore(dateWrapper, ref);
-              listParent.insertBefore(nextLine,    ref);
+          // Insert separator after topBlock (which may be a <ul> when in a list)
+          if (topBlock && topBlock !== editor && editor.contains(topBlock)) {
+            const refNode = topBlock.nextSibling;
+            if (refNode) {
+              editor.insertBefore(hr,          refNode);
+              editor.insertBefore(dateWrapper, refNode);
+              editor.insertBefore(nextLine,    refNode);
             } else {
-              listParent.appendChild(hr);
-              listParent.appendChild(dateWrapper);
-              listParent.appendChild(nextLine);
+              editor.appendChild(hr);
+              editor.appendChild(dateWrapper);
+              editor.appendChild(nextLine);
             }
           } else {
-            // Normal inline insertion at cursor
+            // Fallback: insert at cursor position
             const r2 = sel.getRangeAt(0);
             r2.deleteContents();
             r2.insertNode(nextLine);
