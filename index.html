@@ -677,6 +677,8 @@
     .rte-date-chip { display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:4px;background:var(--primary-light,#eff6ff);color:var(--primary,#2563eb);border:1px solid var(--primary,#2563eb);border-opacity:.3;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;user-select:none;transition:background .12s; }
     .rte-date-chip::before { content:'📅';font-size:11px; }
     .rte-date-chip:hover { background:var(--primary,#2563eb);color:#fff; }
+    .rte-date-sep { cursor:pointer;user-select:none;transition:color .12s; }
+    .rte-date-sep:hover { color:var(--primary,#2563eb) !important; }
     .rte-editor b, .rte-editor strong { font-weight: 700; }
     .rte-editor img { max-width: 100%; height: auto; border-radius: 6px; margin: 4px 0; display: block; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.12); transition: outline 0.1s; }
     .rte-editor img:hover { outline: 2px solid rgba(37,99,235,0.35); outline-offset: 1px; }
@@ -1738,7 +1740,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.75</div>
+      <div class="sidebar-version">v1.11.76</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4040,7 +4042,11 @@
           const hr = document.createElement('hr');
           hr.style.cssText = 'border:none;border-top:1px solid var(--border);margin:6px 0';
           const dateDiv = document.createElement('div');
-          dateDiv.style.cssText = 'font-weight:700;color:var(--text);font-size:12px;margin:2px 0 4px';
+          dateDiv.className = 'rte-date-sep';
+          dateDiv.contentEditable = 'false';
+          dateDiv.dataset.isoDate = new Date().toISOString().slice(0, 10);
+          dateDiv.style.cssText = 'font-weight:700;color:var(--text);font-size:12px;margin:2px 0 4px;cursor:pointer;display:inline-block';
+          dateDiv.title = 'Click to change date';
           dateDiv.textContent = `== ${dateLabel} ==`;
           const nextLine = document.createElement('div');
           nextLine.innerHTML = '&#8203;';
@@ -14638,8 +14644,7 @@ const renderers = {
       _rteCalEditor = chip.closest('.rte-editor');
       _rteCalRange  = null;
       _rteShowCalAt(chip);
-      // Parse current date from chip text
-      const existing = new Date(chip.dataset.isoDate || chip.textContent);
+      const existing = new Date(chip.dataset.isoDate || '');
       _rteCalFpInit(isNaN(existing) ? new Date() : existing);
     }
 
@@ -14661,15 +14666,20 @@ const renderers = {
       const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
       return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
     }
+    function _rteFmtDateSep(date) {
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const dd = String(date.getDate()).padStart(2,'0');
+      return `== ${dd} ${months[date.getMonth()]} ==`;
+    }
 
     function _rteInsertPickedDate(date) {
       document.getElementById('rteCalPickerWrap').style.display = 'none';
-      const formatted = _rteFmtDate(date);
       const iso = date.toISOString().slice(0, 10);
 
       if (_rteCalChip) {
-        // Editing existing chip — update in place
-        _rteCalChip.textContent = formatted;
+        // Editing existing element — update in place
+        const isSep = _rteCalChip.classList.contains('rte-date-sep');
+        _rteCalChip.textContent = isSep ? _rteFmtDateSep(date) : _rteFmtDate(date);
         _rteCalChip.dataset.isoDate = iso;
         const editor = _rteCalChip.closest('.rte-editor');
         if (editor) editor.dispatchEvent(new Event('input', { bubbles: true }));
@@ -14706,13 +14716,13 @@ const renderers = {
       _rteCalChip   = null;
     }
 
-    // Click on date chip → open editor (event delegation — no inline onclick needed)
+    // Click on date chip or date separator → open editor (event delegation)
     document.addEventListener('click', e => {
-      const chip = e.target.closest('.rte-date-chip');
-      if (chip && chip.closest('.rte-editor')) {
+      const el = e.target.closest('.rte-date-chip, .rte-date-sep');
+      if (el && el.closest('.rte-editor')) {
         e.preventDefault();
         e.stopPropagation();
-        _rteEditDateChip(chip);
+        _rteEditDateChip(el);
       }
     });
 
