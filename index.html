@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.72</div>
+      <div class="sidebar-version">v1.11.73</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -3982,6 +3982,21 @@
         const offset = range.startOffset;
         const lineText = (node.nodeType === 3 ? node.textContent : node.innerText || '');
         const textBefore = lineText.slice(0, offset);
+
+        // "//" + Enter → open calendar date picker
+        if (/\/{2}$/.test(textBefore)) {
+          e.preventDefault();
+          if (node.nodeType === 3) {
+            node.textContent = lineText.slice(0, offset - 2) + lineText.slice(offset);
+            range.setStart(node, offset - 2);
+            range.setEnd(node, offset - 2);
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+          const editor = e.target.closest('.rte-editor') || e.target;
+          _rteOpenDatePicker(editor);
+          return;
+        }
 
         // "-" + Enter → bullet list
         if (/^-$/.test(textBefore.trim())) {
@@ -14585,6 +14600,64 @@ const renderers = {
       rteInitDragDrop();
       rteInitImageResize();
     });
+
+    /* ── RTE inline date picker (//) ── */
+    let _rteCalRange  = null;
+    let _rteCalEditor = null;
+    let _rteCalFp     = null;
+
+    function _rteOpenDatePicker(editor) {
+      _rteCalEditor = editor;
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount) _rteCalRange = sel.getRangeAt(0).cloneRange();
+
+      const wrap = document.getElementById('rteCalPickerWrap');
+      // Position near cursor
+      let rect = { left: 100, bottom: 200 };
+      try { rect = sel.getRangeAt(0).getBoundingClientRect(); } catch(e) {}
+      wrap.style.left = Math.min(rect.left, window.innerWidth - 320) + 'px';
+      wrap.style.top  = (rect.bottom + 6) + 'px';
+      wrap.style.display = 'block';
+
+      if (!_rteCalFp) {
+        _rteCalFp = flatpickr('#rteCalPickerInput', {
+          inline:         true,
+          locale:         { firstDayOfWeek: 1 },
+          defaultDate:    new Date(),
+          onReady:        (_, __, fp) => { fp.calendarContainer.style.boxShadow = 'none'; fp.calendarContainer.style.border = 'none'; },
+          onChange:       (dates) => { if (dates[0]) _rteInsertPickedDate(dates[0]); }
+        });
+      } else {
+        _rteCalFp.setDate(new Date(), false);
+      }
+    }
+
+    function _rteInsertPickedDate(date) {
+      document.getElementById('rteCalPickerWrap').style.display = 'none';
+      if (!_rteCalEditor || !_rteCalRange) return;
+      const formatted = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      _rteCalEditor.focus();
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(_rteCalRange);
+      document.execCommand('insertText', false, formatted);
+      _rteCalEditor.dispatchEvent(new Event('input', { bubbles: true }));
+      _rteCalRange  = null;
+      _rteCalEditor = null;
+    }
+
+    // Close on outside click
+    document.addEventListener('mousedown', e => {
+      const wrap = document.getElementById('rteCalPickerWrap');
+      if (wrap && wrap.style.display !== 'none' && !wrap.contains(e.target)) {
+        wrap.style.display = 'none';
+      }
+    });
   </script>
+
+  <!-- RTE inline calendar picker -->
+  <div id="rteCalPickerWrap" style="display:none;position:fixed;z-index:99999;background:var(--surface,#fff);border:1px solid var(--border);border-radius:10px;box-shadow:0 4px 24px rgba(0,0,0,.14);padding:10px;min-width:290px">
+    <input id="rteCalPickerInput" type="text" style="display:none">
+  </div>
 </body>
 </html>
