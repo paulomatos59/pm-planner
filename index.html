@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.70</div>
+      <div class="sidebar-version">v1.11.71</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -3973,17 +3973,35 @@
         document.execCommand(e.shiftKey ? 'outdent' : 'indent');
         return;
       }
-      // "/ " + Enter → insert date separator: ── DD Mon ──
+      // Shortcut triggers on Enter
       if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
         const sel = window.getSelection();
         if (!sel || !sel.rangeCount) return;
         const range = sel.getRangeAt(0);
-        // Get text of the current line up to the cursor
         let node = range.startContainer;
         const offset = range.startOffset;
-        const lineText = (node.nodeType === 3 ? node.textContent : node.innerText || '') ;
+        const lineText = (node.nodeType === 3 ? node.textContent : node.innerText || '');
         const textBefore = lineText.slice(0, offset);
-        // Match if the last non-newline chars are "/ "
+
+        // "-" + Enter → bullet list
+        if (/^-$/.test(textBefore.trim())) {
+          e.preventDefault();
+          // Clear the "-" from the node
+          if (node.nodeType === 3) {
+            const dashStart = textBefore.lastIndexOf('-');
+            node.textContent = lineText.slice(0, dashStart) + lineText.slice(offset);
+            range.setStart(node, dashStart);
+            range.setEnd(node, dashStart);
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+          document.execCommand('insertUnorderedList');
+          const editor = e.target.closest('.rte-editor') || e.target;
+          editor.dispatchEvent(new Event('input', { bubbles: true }));
+          return;
+        }
+
+        // "/" + Enter → date separator
         if (/\/$/.test(textBefore)) {
           e.preventDefault();
           // Build today's date: "09 Dec"
