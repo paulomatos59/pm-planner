@@ -1738,7 +1738,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.74</div>
+      <div class="sidebar-version">v1.11.75</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -14657,11 +14657,15 @@ const renderers = {
       }
     }
 
+    function _rteFmtDate(date) {
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+    }
+
     function _rteInsertPickedDate(date) {
       document.getElementById('rteCalPickerWrap').style.display = 'none';
-      const formatted = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      const formatted = _rteFmtDate(date);
       const iso = date.toISOString().slice(0, 10);
-      const chipHtml = `<span class="rte-date-chip" data-iso-date="${iso}" onclick="_rteEditDateChip(this)" title="Click to change date" contenteditable="false">${formatted}</span>`;
 
       if (_rteCalChip) {
         // Editing existing chip — update in place
@@ -14670,18 +14674,47 @@ const renderers = {
         const editor = _rteCalChip.closest('.rte-editor');
         if (editor) editor.dispatchEvent(new Event('input', { bubbles: true }));
       } else if (_rteCalEditor && _rteCalRange) {
-        // New insert
+        // New insert — build chip element via DOM (insertHTML strips attributes)
         _rteCalEditor.focus();
         const sel = window.getSelection();
         sel.removeAllRanges();
         sel.addRange(_rteCalRange);
-        document.execCommand('insertHTML', false, chipHtml + '&nbsp;');
+        const r = sel.getRangeAt(0);
+        r.deleteContents();
+
+        const chip = document.createElement('span');
+        chip.className = 'rte-date-chip';
+        chip.dataset.isoDate = iso;
+        chip.contentEditable = 'false';
+        chip.textContent = formatted;
+
+        const space = document.createTextNode(' ');
+        r.insertNode(space);
+        r.insertNode(chip);
+
+        // Place cursor after the space
+        const cr = document.createRange();
+        cr.setStartAfter(space);
+        cr.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(cr);
+
         _rteCalEditor.dispatchEvent(new Event('input', { bubbles: true }));
       }
       _rteCalRange  = null;
       _rteCalEditor = null;
       _rteCalChip   = null;
     }
+
+    // Click on date chip → open editor (event delegation — no inline onclick needed)
+    document.addEventListener('click', e => {
+      const chip = e.target.closest('.rte-date-chip');
+      if (chip && chip.closest('.rte-editor')) {
+        e.preventDefault();
+        e.stopPropagation();
+        _rteEditDateChip(chip);
+      }
+    });
 
     // Close on outside click
     document.addEventListener('mousedown', e => {
