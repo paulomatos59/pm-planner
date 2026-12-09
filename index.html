@@ -1740,7 +1740,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.80</div>
+      <div class="sidebar-version">v1.11.81</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -14680,9 +14680,8 @@ const renderers = {
           onChange: (dates) => { if (dates[0]) _rteInsertPickedDate(dates[0]); }
         });
       }
-      // Always clear selection first so re-picking the same date still triggers onChange
-      _rteCalFp.clear(false);
-      if (defaultDate) _rteCalFp.jumpToDate(defaultDate);
+      // Navigate to target month; clear first so re-picking same date still fires onChange
+      _rteCalFp.setDate(defaultDate, false);
     }
 
     function _rteFmtDate(date) {
@@ -14719,7 +14718,7 @@ const renderers = {
         chip.className = 'rte-date-chip';
         chip.dataset.isoDate = iso;
         chip.contentEditable = 'false';
-        chip.textContent = formatted;
+        chip.textContent = _rteFmtDate(date);
 
         const space = document.createTextNode(' ');
         r.insertNode(space);
