@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.69</div>
+      <div class="sidebar-version">v1.11.70</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -3984,18 +3984,18 @@
         const lineText = (node.nodeType === 3 ? node.textContent : node.innerText || '') ;
         const textBefore = lineText.slice(0, offset);
         // Match if the last non-newline chars are "/ "
-        if (/\/\s$/.test(textBefore)) {
+        if (/\/$/.test(textBefore)) {
           e.preventDefault();
           // Build today's date: "09 Dec"
           const now = new Date();
           const dd  = String(now.getDate()).padStart(2, '0');
           const mon = now.toLocaleString('en-US', { month: 'short' });
           const dateLabel = `${dd} ${mon}`;
-          // Remove the "/ " trigger from current node
+          // Remove the "/" trigger from current node
           if (node.nodeType === 3) {
-            node.textContent = lineText.slice(0, offset - 2) + lineText.slice(offset);
-            range.setStart(node, offset - 2);
-            range.setEnd(node, offset - 2);
+            node.textContent = lineText.slice(0, offset - 1) + lineText.slice(offset);
+            range.setStart(node, offset - 1);
+            range.setEnd(node, offset - 1);
             sel.removeAllRanges();
             sel.addRange(range);
           }
