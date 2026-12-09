@@ -674,6 +674,9 @@
     .rte-editor ol ol  { list-style-type: lower-alpha; }
     .rte-editor ol ol ol { list-style-type: lower-roman; }
     .rte-editor a { color: var(--primary); text-decoration: underline; }
+    .rte-date-chip { display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:4px;background:var(--primary-light,#eff6ff);color:var(--primary,#2563eb);border:1px solid var(--primary,#2563eb);border-opacity:.3;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;user-select:none;transition:background .12s; }
+    .rte-date-chip::before { content:'📅';font-size:11px; }
+    .rte-date-chip:hover { background:var(--primary,#2563eb);color:#fff; }
     .rte-editor b, .rte-editor strong { font-weight: 700; }
     .rte-editor img { max-width: 100%; height: auto; border-radius: 6px; margin: 4px 0; display: block; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.12); transition: outline 0.1s; }
     .rte-editor img:hover { outline: 2px solid rgba(37,99,235,0.35); outline-offset: 1px; }
@@ -1735,7 +1738,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.73</div>
+      <div class="sidebar-version">v1.11.74</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -14605,52 +14608,87 @@ const renderers = {
     let _rteCalRange  = null;
     let _rteCalEditor = null;
     let _rteCalFp     = null;
+    let _rteCalChip   = null;   // span element being edited (null = new insert)
+
+    function _rteShowCalAt(anchorEl) {
+      const wrap = document.getElementById('rteCalPickerWrap');
+      let rect = { left: 100, bottom: 200 };
+      try { rect = anchorEl.getBoundingClientRect(); } catch(e) {}
+      wrap.style.left = Math.min(rect.left, window.innerWidth - 320) + 'px';
+      wrap.style.top  = (rect.bottom + 6) + 'px';
+      wrap.style.display = 'block';
+    }
 
     function _rteOpenDatePicker(editor) {
+      _rteCalChip   = null;
       _rteCalEditor = editor;
       const sel = window.getSelection();
       if (sel && sel.rangeCount) _rteCalRange = sel.getRangeAt(0).cloneRange();
 
-      const wrap = document.getElementById('rteCalPickerWrap');
-      // Position near cursor
-      let rect = { left: 100, bottom: 200 };
-      try { rect = sel.getRangeAt(0).getBoundingClientRect(); } catch(e) {}
-      wrap.style.left = Math.min(rect.left, window.innerWidth - 320) + 'px';
-      wrap.style.top  = (rect.bottom + 6) + 'px';
-      wrap.style.display = 'block';
+      // Use a zero-width range rect for position, fall back to editor rect
+      let anchorEl = { getBoundingClientRect: () => {
+        try { return sel.getRangeAt(0).getBoundingClientRect(); } catch(e) { return editor.getBoundingClientRect(); }
+      }};
+      _rteShowCalAt(anchorEl);
+      _rteCalFpInit(new Date());
+    }
 
+    function _rteEditDateChip(chip) {
+      _rteCalChip   = chip;
+      _rteCalEditor = chip.closest('.rte-editor');
+      _rteCalRange  = null;
+      _rteShowCalAt(chip);
+      // Parse current date from chip text
+      const existing = new Date(chip.dataset.isoDate || chip.textContent);
+      _rteCalFpInit(isNaN(existing) ? new Date() : existing);
+    }
+
+    function _rteCalFpInit(defaultDate) {
       if (!_rteCalFp) {
         _rteCalFp = flatpickr('#rteCalPickerInput', {
-          inline:         true,
-          locale:         { firstDayOfWeek: 1 },
-          defaultDate:    new Date(),
-          onReady:        (_, __, fp) => { fp.calendarContainer.style.boxShadow = 'none'; fp.calendarContainer.style.border = 'none'; },
-          onChange:       (dates) => { if (dates[0]) _rteInsertPickedDate(dates[0]); }
+          inline:      true,
+          locale:      { firstDayOfWeek: 1 },
+          defaultDate: defaultDate,
+          onReady:     (_, __, fp) => { fp.calendarContainer.style.boxShadow = 'none'; fp.calendarContainer.style.border = 'none'; },
+          onChange:    (dates) => { if (dates[0]) _rteInsertPickedDate(dates[0]); }
         });
       } else {
-        _rteCalFp.setDate(new Date(), false);
+        _rteCalFp.setDate(defaultDate, false);
       }
     }
 
     function _rteInsertPickedDate(date) {
       document.getElementById('rteCalPickerWrap').style.display = 'none';
-      if (!_rteCalEditor || !_rteCalRange) return;
       const formatted = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-      _rteCalEditor.focus();
-      const sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(_rteCalRange);
-      document.execCommand('insertText', false, formatted);
-      _rteCalEditor.dispatchEvent(new Event('input', { bubbles: true }));
+      const iso = date.toISOString().slice(0, 10);
+      const chipHtml = `<span class="rte-date-chip" data-iso-date="${iso}" onclick="_rteEditDateChip(this)" title="Click to change date" contenteditable="false">${formatted}</span>`;
+
+      if (_rteCalChip) {
+        // Editing existing chip — update in place
+        _rteCalChip.textContent = formatted;
+        _rteCalChip.dataset.isoDate = iso;
+        const editor = _rteCalChip.closest('.rte-editor');
+        if (editor) editor.dispatchEvent(new Event('input', { bubbles: true }));
+      } else if (_rteCalEditor && _rteCalRange) {
+        // New insert
+        _rteCalEditor.focus();
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(_rteCalRange);
+        document.execCommand('insertHTML', false, chipHtml + '&nbsp;');
+        _rteCalEditor.dispatchEvent(new Event('input', { bubbles: true }));
+      }
       _rteCalRange  = null;
       _rteCalEditor = null;
+      _rteCalChip   = null;
     }
 
     // Close on outside click
     document.addEventListener('mousedown', e => {
       const wrap = document.getElementById('rteCalPickerWrap');
-      if (wrap && wrap.style.display !== 'none' && !wrap.contains(e.target)) {
+      if (wrap && wrap.style.display !== 'none' && !wrap.contains(e.target) && !e.target.closest('.rte-date-chip')) {
         wrap.style.display = 'none';
+        _rteCalChip = null;
       }
     });
   </script>
