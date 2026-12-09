@@ -1740,7 +1740,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.77</div>
+      <div class="sidebar-version">v1.11.78</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4037,7 +4037,7 @@
             sel.removeAllRanges();
             sel.addRange(range);
           }
-          // Insert: <hr> + <div><span class="rte-date-sep">== DD Mon ==</span></div> + empty <div>
+          // Build elements: <hr> + <div><span class="rte-date-sep">…</span></div> + <div>
           const editor = e.target.closest('.rte-editor') || e.target;
           const hr = document.createElement('hr');
           hr.style.cssText = 'border:none;border-top:1px solid var(--border);margin:6px 0';
@@ -4050,16 +4050,45 @@
           dateSep.title = 'Click to change date';
           dateSep.textContent = `== ${dateLabel} ==`;
           dateWrapper.appendChild(dateSep);
-          const dateDiv = dateWrapper; // keep reference name for insertNode below
           const nextLine = document.createElement('div');
           nextLine.innerHTML = '&#8203;';
-          // Insert at cursor position
-          const r2 = sel.getRangeAt(0);
-          r2.deleteContents();
-          // Insert in reverse order so cursor ends up after
-          r2.insertNode(nextLine);
-          r2.insertNode(dateDiv);
-          r2.insertNode(hr);
+
+          // If cursor is inside a list item, insert AFTER the list (not inside the <li>)
+          let liEl = null;
+          let checkN = sel.getRangeAt(0).startContainer;
+          while (checkN && checkN !== editor) {
+            if (checkN.nodeName === 'LI') { liEl = checkN; break; }
+            checkN = checkN.parentNode;
+          }
+
+          if (liEl) {
+            const listEl = liEl.parentNode;        // <ul> or <ol>
+            const listParent = listEl.parentNode;
+            const afterList = listEl.nextSibling;
+            // Remove the empty trigger li (or leave it if it has other content)
+            if (!liEl.textContent.trim()) {
+              liEl.remove();
+              if (!listEl.children.length) listEl.remove();
+            }
+            const ref = listEl.isConnected ? listEl.nextSibling : afterList;
+            if (ref) {
+              listParent.insertBefore(hr,          ref);
+              listParent.insertBefore(dateWrapper, ref);
+              listParent.insertBefore(nextLine,    ref);
+            } else {
+              listParent.appendChild(hr);
+              listParent.appendChild(dateWrapper);
+              listParent.appendChild(nextLine);
+            }
+          } else {
+            // Normal inline insertion at cursor
+            const r2 = sel.getRangeAt(0);
+            r2.deleteContents();
+            r2.insertNode(nextLine);
+            r2.insertNode(dateWrapper);
+            r2.insertNode(hr);
+          }
+
           // Move cursor into nextLine
           const cr = document.createRange();
           cr.setStart(nextLine, 0);
