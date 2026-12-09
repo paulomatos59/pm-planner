@@ -1740,7 +1740,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.79</div>
+      <div class="sidebar-version">v1.11.80</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -14674,15 +14674,15 @@ const renderers = {
     function _rteCalFpInit(defaultDate) {
       if (!_rteCalFp) {
         _rteCalFp = flatpickr('#rteCalPickerInput', {
-          inline:      true,
-          locale:      { firstDayOfWeek: 1 },
-          defaultDate: defaultDate,
-          onReady:     (_, __, fp) => { fp.calendarContainer.style.boxShadow = 'none'; fp.calendarContainer.style.border = 'none'; },
-          onChange:    (dates) => { if (dates[0]) _rteInsertPickedDate(dates[0]); }
+          inline:   true,
+          locale:   { firstDayOfWeek: 1 },
+          onReady:  (_, __, fp) => { fp.calendarContainer.style.boxShadow = 'none'; fp.calendarContainer.style.border = 'none'; },
+          onChange: (dates) => { if (dates[0]) _rteInsertPickedDate(dates[0]); }
         });
-      } else {
-        _rteCalFp.setDate(defaultDate, false);
       }
+      // Always clear selection first so re-picking the same date still triggers onChange
+      _rteCalFp.clear(false);
+      if (defaultDate) _rteCalFp.jumpToDate(defaultDate);
     }
 
     function _rteFmtDate(date) {
