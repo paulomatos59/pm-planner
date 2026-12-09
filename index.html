@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.67</div>
+      <div class="sidebar-version">v1.11.68</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -2178,8 +2178,7 @@
                 <button type="button" class="rte-btn rte-clear-btn" title="Clear formatting" onmousedown="event.preventDefault();rteClearFormat('commDesc')">T</button>
               </div>
               <div class="rte-editor" id="commDesc" contenteditable="true" data-placeholder="Key points, decisions, action items…"
-                   onkeydown="if(event.key==='Tab'){event.preventDefault();document.execCommand(event.shiftKey?'outdent':'indent');}"
-                   onkeyup="commRteUpdateToolbar()" onmouseup="commRteUpdateToolbar()" onfocus="commRteUpdateToolbar()" onclick="commRteCloseColorPicker()" oninput="scheduleDraftSave('comm')"></div>
+                   onkeydown="rteKeyDown(event)" onkeyup="commRteUpdateToolbar()" onmouseup="commRteUpdateToolbar()" onfocus="commRteUpdateToolbar()" onclick="commRteCloseColorPicker()" oninput="scheduleDraftSave('comm')"></div>
             </div>
             </div><!-- /comm-section-notes -->
           </div><!-- /notes collapsible wrapper -->
@@ -2747,8 +2746,7 @@
                 <button type="button" class="rte-btn rte-clear-btn" title="Clear formatting" onmousedown="event.preventDefault();rteClearFormat('followupNotes')">T</button>
               </div>
               <div class="rte-editor" id="followupNotes" contenteditable="true" data-placeholder="Context, owner, next steps…"
-                   onkeydown="if(event.key==='Tab'){event.preventDefault();document.execCommand(event.shiftKey?'outdent':'indent');}"
-                   onkeyup="fuRteUpdateToolbar()" onmouseup="fuRteUpdateToolbar()" onfocus="fuRteUpdateToolbar()" onclick="fuRteCloseColorPicker()" oninput="scheduleDraftSave('followup')"></div>
+                   onkeydown="rteKeyDown(event)" onkeyup="fuRteUpdateToolbar()" onmouseup="fuRteUpdateToolbar()" onfocus="fuRteUpdateToolbar()" onclick="fuRteCloseColorPicker()" oninput="scheduleDraftSave('followup')"></div>
             </div>
           </div>
           <div id="followupLinkedSection"></div>
@@ -3973,6 +3971,58 @@
       if (e.key === 'Tab') {
         e.preventDefault();
         document.execCommand(e.shiftKey ? 'outdent' : 'indent');
+        return;
+      }
+      // "/ " + Enter → insert date separator: ── DD Mon ──
+      if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+        const sel = window.getSelection();
+        if (!sel || !sel.rangeCount) return;
+        const range = sel.getRangeAt(0);
+        // Get text of the current line up to the cursor
+        let node = range.startContainer;
+        const offset = range.startOffset;
+        const lineText = (node.nodeType === 3 ? node.textContent : node.innerText || '') ;
+        const textBefore = lineText.slice(0, offset);
+        // Match if the last non-newline chars are "/ "
+        if (/\/\s$/.test(textBefore)) {
+          e.preventDefault();
+          // Build today's date: "09 Dec"
+          const now = new Date();
+          const dd  = String(now.getDate()).padStart(2, '0');
+          const mon = now.toLocaleString('en-US', { month: 'short' });
+          const dateLabel = `${dd} ${mon}`;
+          // Remove the "/ " trigger from current node
+          if (node.nodeType === 3) {
+            node.textContent = lineText.slice(0, offset - 2) + lineText.slice(offset);
+            range.setStart(node, offset - 2);
+            range.setEnd(node, offset - 2);
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+          // Insert: <hr> + <div>== DD Mon ==</div> + empty <div>
+          const editor = e.target.closest('.rte-editor') || e.target;
+          const hr = document.createElement('hr');
+          hr.style.cssText = 'border:none;border-top:1px solid var(--border);margin:6px 0';
+          const dateDiv = document.createElement('div');
+          dateDiv.style.cssText = 'font-weight:700;color:var(--text-muted);font-size:12px;margin:2px 0 4px';
+          dateDiv.textContent = `== ${dateLabel} ==`;
+          const nextLine = document.createElement('div');
+          nextLine.innerHTML = '&#8203;';
+          // Insert at cursor position
+          const r2 = sel.getRangeAt(0);
+          r2.deleteContents();
+          // Insert in reverse order so cursor ends up after
+          r2.insertNode(nextLine);
+          r2.insertNode(dateDiv);
+          r2.insertNode(hr);
+          // Move cursor into nextLine
+          const cr = document.createRange();
+          cr.setStart(nextLine, 0);
+          cr.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(cr);
+          editor.dispatchEvent(new Event('input', { bubbles: true }));
+        }
       }
     }
 
