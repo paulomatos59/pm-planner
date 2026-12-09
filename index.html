@@ -1740,7 +1740,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.81</div>
+      <div class="sidebar-version">v1.11.82</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -2759,6 +2759,16 @@
 
         <!-- ── Right: sidebar ── -->
         <div class="modal-sidebar-col">
+
+          <div class="form-group">
+            <label class="form-label" style="display:flex;align-items:center;gap:5px">
+              <span style="font-size:13px">⭐</span> Highlights
+            </label>
+            <textarea id="followupHighlights" class="form-input" rows="4"
+              placeholder="Key points to keep at a glance…"
+              style="resize:vertical;font-size:13px;line-height:1.5;min-height:80px"
+              oninput="scheduleDraftSave('followup')"></textarea>
+          </div>
 
           <div class="form-group">
             <label class="form-label">Priority</label>
@@ -12984,7 +12994,8 @@ const renderers = {
       document.getElementById('btnDeleteFollowup').style.display   = isNew ? 'none' : 'block';
       document.getElementById('followupId').value    = f?.id    || '';
       document.getElementById('followupTopic').value               = f?.topic  || '';
-      document.getElementById('followupNotes').innerHTML             = f?.notes  || '';
+      document.getElementById('followupNotes').innerHTML             = f?.notes      || '';
+      document.getElementById('followupHighlights').value           = f?.highlights || '';
       document.getElementById('followupPriority').value             = f?.priority || 'Medium';
       document.getElementById('followupStatus').value               = f?.status || 'Open';
       document.getElementById('followupDueDate').value              = f?.dueDate || '';
@@ -13024,7 +13035,8 @@ const renderers = {
         commId:    document.getElementById('followupCommId').value || null,
         priority:  document.getElementById('followupPriority').value,
         dueDate:   document.getElementById('followupDueDate').value || null,
-        notes:     document.getElementById('followupNotes').innerHTML.trim(),
+        notes:      document.getElementById('followupNotes').innerHTML.trim(),
+        highlights: document.getElementById('followupHighlights').value.trim(),
         status:    document.getElementById('followupStatus').value,
         createdAt: existing?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString()
