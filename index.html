@@ -1735,7 +1735,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.68</div>
+      <div class="sidebar-version">v1.11.69</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -10451,6 +10451,8 @@ const renderers = {
         completedOccurrences:   editingCommId ? (comms.find(c => c.id === editingCommId)?.completedOccurrences   || {}) : {},
         notDoneOccurrences:     editingCommId ? (comms.find(c => c.id === editingCommId)?.notDoneOccurrences     || {}) : {},
         notAttendedOccurrences: editingCommId ? (comms.find(c => c.id === editingCommId)?.notAttendedOccurrences || {}) : {},
+        prepDoneOccurrences:    editingCommId ? (comms.find(c => c.id === editingCommId)?.prepDoneOccurrences    || {}) : {},
+        needFollowupOccurrences:editingCommId ? (comms.find(c => c.id === editingCommId)?.needFollowupOccurrences|| {}) : {},
         dateOverrides:        editingCommId ? (comms.find(c => c.id === editingCommId)?.dateOverrides || {}) : {},
         autoTaskState:        editingCommId ? (comms.find(c => c.id === editingCommId)?.autoTaskState || {}) : {},
         followupId:   document.getElementById('commFollowupId').value || null,
