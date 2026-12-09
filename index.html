@@ -585,7 +585,8 @@
       background: var(--bg); border-radius: 0 0 12px 0;
     }
     #followupModal .modal-sidebar-col .form-group { margin-bottom: 16px; }
-    #followupModal .rte-editor { min-height: 200px; max-height: none; overflow-y: visible; }
+    #followupModal .modal-main-col .rte-editor { min-height: 200px; max-height: none; overflow-y: visible; }
+    #followupModal .modal-sidebar-col .rte-editor { min-height: 80px; max-height: 200px; overflow-y: auto; }
     /* ── Note modal ── */
     #noteModal { padding: 20px; align-items: flex-start; justify-content: center; overflow-y: auto; }
     #noteModal .modal {
@@ -1740,7 +1741,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.82</div>
+      <div class="sidebar-version">v1.11.83</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -2764,10 +2765,63 @@
             <label class="form-label" style="display:flex;align-items:center;gap:5px">
               <span style="font-size:13px">⭐</span> Highlights
             </label>
-            <textarea id="followupHighlights" class="form-input" rows="4"
-              placeholder="Key points to keep at a glance…"
-              style="resize:vertical;font-size:13px;line-height:1.5;min-height:80px"
-              oninput="scheduleDraftSave('followup')"></textarea>
+            <div class="rte-wrapper">
+              <div class="rte-toolbar" style="flex-wrap:wrap;gap:2px">
+                <button type="button" class="rte-btn" id="hlRteBoldBtn" title="Bold" onmousedown="event.preventDefault();hlRteExec('bold');hlRteUpdateToolbar()"><b style="font-size:14px">B</b></button>
+                <div class="rte-divider"></div>
+                <button type="button" class="rte-btn" title="Bullet list" onmousedown="event.preventDefault();hlRteExec('insertUnorderedList')">
+                  <svg width="15" height="13" viewBox="0 0 15 13" fill="currentColor"><circle cx="1.5" cy="2" r="1.5"/><rect x="5" y="1.25" width="10" height="1.5" rx=".75"/><circle cx="1.5" cy="6.5" r="1.5"/><rect x="5" y="5.75" width="10" height="1.5" rx=".75"/><circle cx="1.5" cy="11" r="1.5"/><rect x="5" y="10.25" width="10" height="1.5" rx=".75"/></svg>
+                </button>
+                <button type="button" class="rte-btn" title="Numbered list" onmousedown="event.preventDefault();hlRteExec('insertOrderedList')">
+                  <svg width="15" height="13" viewBox="0 0 15 13" fill="currentColor"><text x="0" y="4" font-size="4.5" font-family="inherit" font-weight="600">1.</text><rect x="5" y="1.25" width="10" height="1.5" rx=".75"/><text x="0" y="8.5" font-size="4.5" font-family="inherit" font-weight="600">2.</text><rect x="5" y="5.75" width="10" height="1.5" rx=".75"/><text x="0" y="13" font-size="4.5" font-family="inherit" font-weight="600">3.</text><rect x="5" y="10.25" width="10" height="1.5" rx=".75"/></svg>
+                </button>
+                <button type="button" class="rte-btn" title="Checklist" onmousedown="event.preventDefault();rteInsertChecklist('followupHighlights')">
+                  <svg width="15" height="13" viewBox="0 0 15 13" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x=".75" y=".75" width="4.5" height="4.5" rx="1"/><path d="M1.8 3 L3 4.2 L4.8 1.5" stroke-width="1.2"/><rect x=".75" y="7.75" width="4.5" height="4.5" rx="1"/><line x1="7" y1="3" x2="15" y2="3" stroke-width="1.3"/><line x1="7" y1="10" x2="15" y2="10" stroke-width="1.3"/></svg>
+                </button>
+                <button type="button" class="rte-btn" title="Decrease indent" onmousedown="event.preventDefault();rteIndent('followupHighlights','outdent')">
+                  <svg width="15" height="13" viewBox="0 0 15 13" fill="currentColor"><path d="M0 3.5 L3 1.5 L3 5.5 Z"/><rect x="4.5" y="2.25" width="10.5" height="1.5" rx=".75"/><rect x="1.5" y="5.75" width="13.5" height="1.5" rx=".75"/><rect x="1.5" y="9.5" width="13.5" height="1.5" rx=".75"/></svg>
+                </button>
+                <button type="button" class="rte-btn" title="Increase indent" onmousedown="event.preventDefault();rteIndent('followupHighlights','indent')">
+                  <svg width="15" height="13" viewBox="0 0 15 13" fill="currentColor"><path d="M3 1.5 L0 3.5 L3 5.5 Z"/><rect x="4.5" y="2.25" width="10.5" height="1.5" rx=".75"/><rect x="1.5" y="5.75" width="13.5" height="1.5" rx=".75"/><rect x="1.5" y="9.5" width="13.5" height="1.5" rx=".75"/></svg>
+                </button>
+                <div class="rte-divider"></div>
+                <div class="rte-color-wrap">
+                  <button type="button" class="rte-btn" id="hlRteColorBtn" title="Text color" onmousedown="event.preventDefault();hlRteToggleColorPicker()" style="flex-direction:column;padding:3px 6px;gap:1px;height:28px">
+                    <span style="font-weight:700;font-size:13px;line-height:1">A</span>
+                    <span id="hlRteColorBar" style="display:block;height:3px;width:16px;border-radius:2px;background:#e53e3e"></span>
+                  </button>
+                  <div class="rte-color-popup hidden" id="hlRteColorPicker">
+                    <div class="rte-color-swatch" style="background:#111827" onmousedown="event.preventDefault();hlRteSetColor('#111827')"></div>
+                    <div class="rte-color-swatch" style="background:#e53e3e" onmousedown="event.preventDefault();hlRteSetColor('#e53e3e')"></div>
+                    <div class="rte-color-swatch" style="background:#dd6b20" onmousedown="event.preventDefault();hlRteSetColor('#dd6b20')"></div>
+                    <div class="rte-color-swatch" style="background:#d69e2e" onmousedown="event.preventDefault();hlRteSetColor('#d69e2e')"></div>
+                    <div class="rte-color-swatch" style="background:#38a169" onmousedown="event.preventDefault();hlRteSetColor('#38a169')"></div>
+                    <div class="rte-color-swatch" style="background:#3182ce" onmousedown="event.preventDefault();hlRteSetColor('#3182ce')"></div>
+                    <div class="rte-color-swatch" style="background:#805ad5" onmousedown="event.preventDefault();hlRteSetColor('#805ad5')"></div>
+                    <div class="rte-color-swatch" style="background:#d53f8c" onmousedown="event.preventDefault();hlRteSetColor('#d53f8c')"></div>
+                    <div class="rte-color-swatch" style="background:#718096" onmousedown="event.preventDefault();hlRteSetColor('#718096')"></div>
+                    <div class="rte-color-swatch" style="background:#a0aec0" onmousedown="event.preventDefault();hlRteSetColor('#a0aec0')"></div>
+                    <div class="rte-color-swatch" style="background:#fff;border-color:#ccc" onmousedown="event.preventDefault();hlRteSetColor('#ffffff')"></div>
+                    <div class="rte-color-swatch" style="background:none;border-color:var(--border);font-size:11px;display:flex;align-items:center;justify-content:center;color:var(--text-muted)" onmousedown="event.preventDefault();hlRteRemoveColor()">✕</div>
+                  </div>
+                </div>
+                <div class="rte-divider"></div>
+                <button type="button" class="rte-btn" title="Add link" onmousedown="event.preventDefault();hlRteAddLink()">🔗</button>
+                <button type="button" class="rte-btn" title="Insert internal reference" onmousedown="event.preventDefault();openInternalRefPicker('followupHighlights')">📌</button>
+                <button type="button" class="rte-btn rte-emoji-toggle" title="Emoji" onmousedown="event.preventDefault();openEmojiPicker(this,'followupHighlights')">😊</button>
+                <div class="rte-divider"></div>
+                <select class="rte-size-select" title="Text size" onmousedown="rteSaveSel()" onchange="rteApplySize('followupHighlights', this.value, this)">
+                  <option value="">Size</option>
+                  <option value="h1">H1</option>
+                  <option value="h2">H2</option>
+                  <option value="h3">H3</option>
+                  <option value="p">Normal</option>
+                </select>
+                <button type="button" class="rte-btn rte-clear-btn" title="Clear formatting" onmousedown="event.preventDefault();rteClearFormat('followupHighlights')">T</button>
+              </div>
+              <div class="rte-editor" id="followupHighlights" contenteditable="true" data-placeholder="Key points to keep at a glance…"
+                   onkeydown="rteKeyDown(event)" onkeyup="hlRteUpdateToolbar()" onmouseup="hlRteUpdateToolbar()" onfocus="hlRteUpdateToolbar()" onclick="hlRteCloseColorPicker()" oninput="scheduleDraftSave('followup')"></div>
+            </div>
           </div>
 
           <div class="form-group">
@@ -12995,7 +13049,7 @@ const renderers = {
       document.getElementById('followupId').value    = f?.id    || '';
       document.getElementById('followupTopic').value               = f?.topic  || '';
       document.getElementById('followupNotes').innerHTML             = f?.notes      || '';
-      document.getElementById('followupHighlights').value           = f?.highlights || '';
+      document.getElementById('followupHighlights').innerHTML        = f?.highlights || '';
       document.getElementById('followupPriority').value             = f?.priority || 'Medium';
       document.getElementById('followupStatus').value               = f?.status || 'Open';
       document.getElementById('followupDueDate').value              = f?.dueDate || '';
@@ -13036,7 +13090,7 @@ const renderers = {
         priority:  document.getElementById('followupPriority').value,
         dueDate:   document.getElementById('followupDueDate').value || null,
         notes:      document.getElementById('followupNotes').innerHTML.trim(),
-        highlights: document.getElementById('followupHighlights').value.trim(),
+        highlights: document.getElementById('followupHighlights').innerHTML.trim(),
         status:    document.getElementById('followupStatus').value,
         createdAt: existing?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString()
@@ -13077,6 +13131,29 @@ const renderers = {
     function fuRteAddLink() {
       const url = prompt('Enter URL:');
       if (url) { document.getElementById('followupNotes').focus(); document.execCommand('createLink', false, url); _rteSetLinkTarget(url); }
+    }
+
+    /* ── Highlights RTE helpers ── */
+    function hlRteExec(cmd, val) { document.getElementById('followupHighlights').focus(); document.execCommand(cmd, false, val || null); }
+    function hlRteUpdateToolbar() {
+      document.getElementById('hlRteBoldBtn')?.classList.toggle('active', document.queryCommandState('bold'));
+    }
+    function hlRteToggleColorPicker() { document.getElementById('hlRteColorPicker').classList.toggle('hidden'); }
+    function hlRteCloseColorPicker()  { document.getElementById('hlRteColorPicker')?.classList.add('hidden'); }
+    function hlRteSetColor(color) {
+      document.getElementById('followupHighlights').focus();
+      document.execCommand('foreColor', false, color);
+      document.getElementById('hlRteColorBar').style.background = color;
+      hlRteCloseColorPicker();
+    }
+    function hlRteRemoveColor() {
+      document.getElementById('followupHighlights').focus();
+      document.execCommand('removeFormat', false, null);
+      hlRteCloseColorPicker();
+    }
+    function hlRteAddLink() {
+      const url = prompt('Enter URL:');
+      if (url) { document.getElementById('followupHighlights').focus(); document.execCommand('createLink', false, url); _rteSetLinkTarget(url); }
     }
 
     // Global handler: make links inside any RTE editor clickable
