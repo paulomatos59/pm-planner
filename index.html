@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.84</div>
+      <div class="sidebar-version">v1.11.85</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4171,21 +4171,25 @@
         // "/" + Enter → date separator
         if (/\/$/.test(textBefore)) {
           e.preventDefault();
-          // Build today's date: "09 Dec"
+          const editor = e.target.closest('.rte-editor') || e.target;
+
+          // 1. Find topBlock BEFORE touching the DOM so the parent chain is intact.
+          //    Start from the element parent (skip text nodes) and walk up to the
+          //    direct child of the editor — works for plain lines AND nested lists.
+          let topBlock = (node.nodeType === 3 ? node.parentNode : node) || editor;
+          while (topBlock.parentNode && topBlock.parentNode !== editor) {
+            topBlock = topBlock.parentNode;
+          }
+
+          // 2. Remove the "/" trigger character
+          if (node.nodeType === 3) {
+            node.textContent = lineText.slice(0, offset - 1) + lineText.slice(offset);
+          }
+
+          // 3. Build separator elements
           const now = new Date();
           const dd  = String(now.getDate()).padStart(2, '0');
           const mon = now.toLocaleString('en-US', { month: 'short' });
-          const dateLabel = `${dd} ${mon}`;
-          // Remove the "/" trigger from current node
-          if (node.nodeType === 3) {
-            node.textContent = lineText.slice(0, offset - 1) + lineText.slice(offset);
-            range.setStart(node, offset - 1);
-            range.setEnd(node, offset - 1);
-            sel.removeAllRanges();
-            sel.addRange(range);
-          }
-          // Build elements: <hr> + <div><span class="rte-date-sep">…</span></div> + <div>
-          const editor = e.target.closest('.rte-editor') || e.target;
           const hr = document.createElement('hr');
           hr.style.cssText = 'border:none;border-top:1px solid var(--border);margin:6px 0';
           const dateWrapper = document.createElement('div');
@@ -4193,20 +4197,14 @@
           const dateSep = document.createElement('span');
           dateSep.className = 'rte-date-sep';
           dateSep.contentEditable = 'false';
-          dateSep.dataset.isoDate = new Date().toISOString().slice(0, 10);
+          dateSep.dataset.isoDate = now.toISOString().slice(0, 10);
           dateSep.title = 'Click to change date';
-          dateSep.textContent = `== ${dateLabel} ==`;
+          dateSep.textContent = `== ${dd} ${mon} ==`;
           dateWrapper.appendChild(dateSep);
           const nextLine = document.createElement('div');
           nextLine.innerHTML = '&#8203;';
 
-          // Find the top-level block that is a direct child of the editor
-          // This handles both plain text and cursor-inside-list cases
-          let topBlock = sel.getRangeAt(0).startContainer;
-          while (topBlock.parentNode && topBlock.parentNode !== editor) {
-            topBlock = topBlock.parentNode;
-          }
-          // Insert separator after topBlock (which may be a <ul> when in a list)
+          // 4. Insert after topBlock (after the whole <ul> when cursor is in a list)
           if (topBlock && topBlock !== editor && editor.contains(topBlock)) {
             const refNode = topBlock.nextSibling;
             if (refNode) {
@@ -4219,15 +4217,12 @@
               editor.appendChild(nextLine);
             }
           } else {
-            // Fallback: insert at cursor position
-            const r2 = sel.getRangeAt(0);
-            r2.deleteContents();
-            r2.insertNode(nextLine);
-            r2.insertNode(dateWrapper);
-            r2.insertNode(hr);
+            editor.appendChild(hr);
+            editor.appendChild(dateWrapper);
+            editor.appendChild(nextLine);
           }
 
-          // Move cursor into nextLine
+          // 5. Move cursor into the new empty line
           const cr = document.createRange();
           cr.setStart(nextLine, 0);
           cr.collapse(true);
