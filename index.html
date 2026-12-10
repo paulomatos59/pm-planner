@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.96</div>
+      <div class="sidebar-version">v1.11.97</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4213,24 +4213,6 @@
           const insertAnchor = (anchorLi && anchorTop) ? anchorTop
                              : (anchorBlock || anchorTop);
 
-          // DEBUG
-          try {
-            const _d = document.getElementById('__rte_dbg__') || document.createElement('div');
-            _d.id = '__rte_dbg__';
-            _d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:999999;background:#ff0;color:#000;padding:4px 8px;font-size:11px;font-family:monospace;white-space:pre-wrap;cursor:pointer';
-            _d.onclick = () => _d.remove();
-            const edIdx = i => { const s=[...editor.children]; return s.indexOf(i); };
-            _d.textContent = [
-              'anchorTop   [' + edIdx(anchorTop) + '/' + (editor.children.length-1) + ']: ' +
-                (anchorTop   ? anchorTop.nodeName   + ' "' + anchorTop.textContent.slice(0,40)   + '"' : 'NULL'),
-              'anchorBlock [' + edIdx(anchorBlock) + ']: ' +
-                (anchorBlock ? anchorBlock.nodeName + ' "' + anchorBlock.textContent.slice(0,40) + '"' : 'NULL'),
-              'anchorLi: ' + (anchorLi ? '"' + anchorLi.textContent.slice(0,40) + '"' : 'NULL'),
-              'insertAnchor: ' + (insertAnchor ? insertAnchor.nodeName + (insertAnchor === anchorTop ? '=anchorTop' : insertAnchor === anchorBlock ? '=anchorBlock' : '') : 'NULL'),
-              '(click to dismiss)'
-            ].join('\n');
-            document.body.appendChild(_d);
-          } catch(ex) { console.error('dbg err', ex); }
 
           // 3. Build separator elements
           const now = new Date();
