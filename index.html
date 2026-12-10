@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.93</div>
+      <div class="sidebar-version">v1.11.94</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4232,25 +4232,38 @@
           const nextLine = document.createElement('div');
           nextLine.innerHTML = '&#8203;';
 
-          // 4. If cursor is inside a list, split the OUTERMOST list at the
-          //    top-level LI that contains the cursor, moving later siblings
-          //    into a new list that follows the separator.
-          //    Use anchorLi to find the LI that is a direct child of anchorTop.
-          let splitAfterLi = null;
-          if (anchorLi && (anchorTop.nodeName === 'UL' || anchorTop.nodeName === 'OL')) {
-            // Find the direct LI child of anchorTop that wraps the cursor
-            splitAfterLi = anchorLi;
-            while (splitAfterLi.parentNode && splitAfterLi.parentNode !== anchorTop) {
-              splitAfterLi = splitAfterLi.parentNode;
+          // 4. Find the outermost UL/OL inside anchorTop that contains anchorLi,
+          //    then split it at the cursor's top-level LI.
+          //    This handles both: anchorTop IS the list, and anchorTop is a DIV
+          //    wrapping a list (the structure Chrome builds for this editor).
+          let outerList     = null; // the UL/OL to split
+          let splitAfterLi  = null; // direct LI child of outerList at cursor
+
+          if (anchorLi && anchorTop) {
+            // Walk from anchorLi up to anchorTop, recording every list encountered.
+            // The LAST (highest) list found is the outermost within anchorTop.
+            let n = anchorLi.parentNode;
+            while (n && n !== anchorTop) {
+              if (n.nodeName === 'UL' || n.nodeName === 'OL') outerList = n;
+              n = n.parentNode;
             }
-            if (splitAfterLi.parentNode !== anchorTop) splitAfterLi = null;
+            if (!outerList && (anchorTop.nodeName === 'UL' || anchorTop.nodeName === 'OL')) {
+              outerList = anchorTop; // anchorTop itself is the list
+            }
+            if (outerList) {
+              splitAfterLi = anchorLi;
+              while (splitAfterLi.parentNode && splitAfterLi.parentNode !== outerList) {
+                splitAfterLi = splitAfterLi.parentNode;
+              }
+              if (splitAfterLi.parentNode !== outerList) splitAfterLi = null;
+            }
           }
 
           const afterItems = [];
-          if (splitAfterLi) {
+          if (splitAfterLi && outerList) {
             let sib = splitAfterLi.nextSibling;
             while (sib) { afterItems.push(sib); sib = sib.nextSibling; }
-            afterItems.forEach(s => anchorTop.removeChild(s));
+            afterItems.forEach(s => outerList.removeChild(s));
           }
 
           // 5. Insert: anchorTop → sepHr → dateWrapper → nextLine [→ afterList]
@@ -4258,12 +4271,14 @@
             anchorTop.after(sepHr, dateWrapper, nextLine);
             if (afterItems.length) {
               const afterList = document.createElement(
-                (anchorTop.nodeName === 'UL' || anchorTop.nodeName === 'OL')
-                  ? anchorTop.nodeName.toLowerCase() : 'ul');
+                outerList ? outerList.nodeName.toLowerCase() : 'ul');
               afterItems.forEach(s => afterList.appendChild(s));
               nextLine.after(afterList);
             }
-            if ((anchorTop.nodeName === 'UL' || anchorTop.nodeName === 'OL') &&
+            // Remove empty lists
+            if (outerList && !outerList.children.length) outerList.remove();
+            if (anchorTop !== outerList &&
+                (anchorTop.nodeName === 'UL' || anchorTop.nodeName === 'OL') &&
                 !anchorTop.children.length) anchorTop.remove();
           } else {
             editor.appendChild(sepHr);
