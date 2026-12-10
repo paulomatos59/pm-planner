@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.85</div>
+      <div class="sidebar-version">v1.11.86</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4173,20 +4173,33 @@
           e.preventDefault();
           const editor = e.target.closest('.rte-editor') || e.target;
 
-          // 1. Find topBlock BEFORE touching the DOM so the parent chain is intact.
-          //    Start from the element parent (skip text nodes) and walk up to the
-          //    direct child of the editor — works for plain lines AND nested lists.
-          let topBlock = (node.nodeType === 3 ? node.parentNode : node) || editor;
-          while (topBlock.parentNode && topBlock.parentNode !== editor) {
-            topBlock = topBlock.parentNode;
-          }
-
-          // 2. Remove the "/" trigger character
+          // 1. Remove the "/" trigger character
           if (node.nodeType === 3) {
             node.textContent = lineText.slice(0, offset - 1) + lineText.slice(offset);
+            const cleanRange = document.createRange();
+            cleanRange.setStart(node, Math.max(0, offset - 1));
+            cleanRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(cleanRange);
           }
 
-          // 3. Build separator elements
+          // 2. Insert a temporary marker at the cursor to reliably locate the
+          //    insertion point — works for plain lines, deeply nested lists, and
+          //    any case where the text node is a direct child of the editor.
+          const marker = document.createElement('span');
+          const curRange = sel.getRangeAt(0);
+          curRange.insertNode(marker);
+
+          // 3. Walk up from marker to the direct child of editor
+          let cur = marker;
+          while (cur.parentNode && cur.parentNode !== editor) {
+            cur = cur.parentNode;
+          }
+          // cur === marker means it was inserted directly into the editor
+          const topBlock = (cur === marker) ? null : cur;
+          marker.remove(); // detach only the marker; topBlock (if any) remains in DOM
+
+          // 4. Build separator elements
           const now = new Date();
           const dd  = String(now.getDate()).padStart(2, '0');
           const mon = now.toLocaleString('en-US', { month: 'short' });
@@ -4204,8 +4217,8 @@
           const nextLine = document.createElement('div');
           nextLine.innerHTML = '&#8203;';
 
-          // 4. Insert after topBlock (after the whole <ul> when cursor is in a list)
-          if (topBlock && topBlock !== editor && editor.contains(topBlock)) {
+          // 5. Insert after topBlock (after the whole <ul> when cursor is in a list)
+          if (topBlock && editor.contains(topBlock)) {
             const refNode = topBlock.nextSibling;
             if (refNode) {
               editor.insertBefore(hr,          refNode);
@@ -4222,12 +4235,13 @@
             editor.appendChild(nextLine);
           }
 
-          // 5. Move cursor into the new empty line
+          // 6. Move cursor into the new empty line and ensure it's visible
           const cr = document.createRange();
           cr.setStart(nextLine, 0);
           cr.collapse(true);
           sel.removeAllRanges();
           sel.addRange(cr);
+          nextLine.scrollIntoView({ block: 'nearest' });
           editor.dispatchEvent(new Event('input', { bubbles: true }));
         }
       }
