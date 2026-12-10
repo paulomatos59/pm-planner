@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.99</div>
+      <div class="sidebar-version">v1.12.0</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -3728,6 +3728,75 @@
     function persistFollowups(){ localStorage.setItem('dp_followups_v1',JSON.stringify(followups));    scheduleGistSave(); scheduleAutoDownload(); }
     function persistReports()  { localStorage.setItem('dp_reports_v1',  JSON.stringify(reports));      scheduleGistSave(); scheduleAutoDownload(); }
     function persistNotes()    { localStorage.setItem('dp_notes_v1',    JSON.stringify(projectNotes)); scheduleGistSave(); scheduleAutoDownload(); }
+
+    /* ── Image Storage — IndexedDB (no size limit for images) ─────── */
+    const dpImg = (() => {
+      let _db = null;
+      function _open() {
+        if (_db) return Promise.resolve(_db);
+        return new Promise((res, rej) => {
+          const r = indexedDB.open('dp_images_v1', 1);
+          r.onupgradeneeded = e => e.target.result.createObjectStore('imgs');
+          r.onsuccess = e => { _db = e.target.result; res(_db); };
+          r.onerror   = e => rej(e.target.error);
+        });
+      }
+      function save(id, dataUrl) {
+        return _open().then(db => new Promise((res, rej) => {
+          const tx = db.transaction('imgs', 'readwrite');
+          tx.objectStore('imgs').put(dataUrl, id);
+          tx.oncomplete = res; tx.onerror = e => rej(e.target.error);
+        }));
+      }
+      function load(id) {
+        return _open().then(db => new Promise((res, rej) => {
+          const r = db.transaction('imgs').objectStore('imgs').get(id);
+          r.onsuccess = () => res(r.result || null);
+          r.onerror   = e => rej(e.target.error);
+        }));
+      }
+      function del(id) {
+        return _open().then(db => new Promise((res, rej) => {
+          const tx = db.transaction('imgs', 'readwrite');
+          tx.objectStore('imgs').delete(id);
+          tx.oncomplete = res; tx.onerror = e => rej(e.target.error);
+        }));
+      }
+      // Replace data: images with dp-img:<id> and persist each to IDB
+      async function extract(html) {
+        const d = document.createElement('div');
+        d.innerHTML = html;
+        for (const img of [...d.querySelectorAll('img[src^="data:"]')]) {
+          const id = 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+          await save(id, img.getAttribute('src'));
+          img.setAttribute('src', 'dp-img:' + id);
+        }
+        return d.innerHTML;
+      }
+      // Replace dp-img:<id> refs with the stored data: URLs
+      async function resolve(html) {
+        if (!html || !html.includes('dp-img:')) return html;
+        const d = document.createElement('div');
+        d.innerHTML = html;
+        for (const img of [...d.querySelectorAll('img[src^="dp-img:"]')]) {
+          const id = img.getAttribute('src').slice('dp-img:'.length);
+          const dataUrl = await load(id);
+          if (dataUrl) img.setAttribute('src', dataUrl);
+        }
+        return d.innerHTML;
+      }
+      // Delete all IDB images referenced in html (call on comm delete / overwrite)
+      async function cleanup(html) {
+        if (!html || !html.includes('dp-img:')) return;
+        const d = document.createElement('div');
+        d.innerHTML = html;
+        for (const img of [...d.querySelectorAll('img[src^="dp-img:"]')]) {
+          await del(img.getAttribute('src').slice('dp-img:'.length));
+        }
+      }
+      return { extract, resolve, cleanup };
+    })();
+
     function persistComms() {
       try {
         localStorage.setItem('dp_comms_v1', JSON.stringify(comms));
@@ -10594,9 +10663,9 @@ const renderers = {
       document.getElementById('commOrganizer').value    = c?.organizer    || '';
       document.getElementById('commParticipants').value = c?.participants || '';
 
-      // Description RTE
-      document.getElementById('commDesc').innerHTML       = c?.notes      || '';
-      document.getElementById('commHighlights').innerHTML = c?.highlights || '';
+      // Description RTE — resolve dp-img: refs back to data: URLs from IndexedDB
+      dpImg.resolve(c?.notes      || '').then(html => { document.getElementById('commDesc').innerHTML       = html; });
+      dpImg.resolve(c?.highlights || '').then(html => { document.getElementById('commHighlights').innerHTML = html; });
 
       // Status
       document.getElementById('commStatus').value = c?.status || 'Planned';
@@ -10699,7 +10768,7 @@ const renderers = {
       });
     }
 
-    function saveComm() {
+    async function saveComm() {
       const title = document.getElementById('commTitle').value.trim();
       if (!title) { document.getElementById('commTitle').focus(); return; }
 
@@ -10744,49 +10813,16 @@ const renderers = {
         updatedAt:    new Date().toISOString()
       };
 
-      // Detect embedded base64 images — they can exceed localStorage limits.
-      function _detectBase64Imgs(html) {
-        const d = document.createElement('div');
-        d.innerHTML = html;
-        const imgs = [...d.querySelectorAll('img[src^="data:"]')];
-        const totalBytes = imgs.reduce((sum, img) => {
-          // base64 string length → approximate byte size
-          const b64 = img.src.split(',')[1] || '';
-          return sum + Math.round(b64.length * 0.75);
-        }, 0);
-        return { count: imgs.length, bytes: totalBytes };
+      // If updating an existing comm, clean up its old IDB images first
+      if (editingCommId) {
+        const old = comms.find(c => c.id === editingCommId);
+        if (old) {
+          await dpImg.cleanup((old.notes || '') + (old.highlights || ''));
+        }
       }
-      function _stripBase64Imgs(html) {
-        const d = document.createElement('div');
-        d.innerHTML = html;
-        d.querySelectorAll('img[src^="data:"]').forEach(img => {
-          const ph = document.createElement('span');
-          ph.style.cssText = 'background:#fff3cd;border:1px solid #ffc107;padding:1px 5px;border-radius:3px;font-size:11px;color:#856404';
-          ph.textContent = '[image — not saved]';
-          img.replaceWith(ph);
-        });
-        return d.innerHTML;
-      }
-      function _fmtBytes(b) {
-        return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB'
-             : b >= 1024    ? (b / 1024).toFixed(0)    + ' KB'
-             : b + ' B';
-      }
-      const notesInfo = _detectBase64Imgs(entry.notes);
-      const hlInfo    = _detectBase64Imgs(entry.highlights);
-      const totalImgs  = notesInfo.count + hlInfo.count;
-      const totalBytes = notesInfo.bytes + hlInfo.bytes;
-      if (totalImgs > 0) {
-        const proceed = confirm(
-          `⚠️ Embedded image${totalImgs > 1 ? 's' : ''} detected\n\n` +
-          `${totalImgs} image${totalImgs > 1 ? 's' : ''} · ${_fmtBytes(totalBytes)}\n\n` +
-          `Images pasted directly into notes cannot be saved to local storage.\n\n` +
-          `Click OK to save without the image${totalImgs > 1 ? 's' : ''}, or Cancel to go back and remove them manually.`
-        );
-        if (!proceed) return; // abort — keep modal open with images intact
-        entry.notes      = _stripBase64Imgs(entry.notes);
-        entry.highlights = _stripBase64Imgs(entry.highlights);
-      }
+      // Extract any pasted base64 images → IndexedDB; store lightweight refs in HTML
+      entry.notes      = await dpImg.extract(entry.notes);
+      entry.highlights = await dpImg.extract(entry.highlights);
 
       const idx = comms.findIndex(c => c.id === entry.id);
       if (idx > -1) { comms[idx] = entry; } else { comms.push(entry); }
@@ -10803,6 +10839,8 @@ const renderers = {
     function deleteComm() {
       if (!editingCommId) return;
       if (!confirm('Delete this communication record?')) return;
+      const _del = comms.find(c => c.id === editingCommId);
+      if (_del) dpImg.cleanup((_del.notes || '') + (_del.highlights || ''));
       comms = comms.filter(c => c.id !== editingCommId);
       persistComms();
       closeCommModal();
