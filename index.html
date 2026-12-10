@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.91</div>
+      <div class="sidebar-version">v1.11.92</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4183,13 +4183,11 @@
             sel.addRange(cleanRange);
           }
 
-          // 2. Find the cursor's nearest block-level ancestor that is a
-          //    direct child of the editor — this is where we insert after.
-          //    Walk from the text node (or element), collect the LI ancestor
-          //    so we can split the list at that point.
+          // 2. Walk the ancestor chain to find anchorLi (nearest LI) and anchorTop
+          //    (direct child of editor). Both captured before any DOM changes.
           let anchorNode = node.nodeType === 3 ? node.parentNode : node;
-          let anchorLi   = null; // immediate parent LI (any depth)
-          let anchorTop  = null; // direct child of editor
+          let anchorLi   = null;
+          let anchorTop  = null;
 
           let walk = anchorNode;
           while (walk && walk !== editor) {
@@ -4197,7 +4195,22 @@
             if (walk.parentNode === editor)           anchorTop = walk;
             walk = walk.parentNode;
           }
-          if (!anchorTop) anchorTop = anchorNode; // fallback: cursor directly in editor
+          if (!anchorTop || anchorTop === editor) anchorTop = null;
+
+          // DEBUG — show structure so we can see what Chrome built
+          try {
+            const _d = document.getElementById('__rte_dbg__') || document.createElement('div');
+            _d.id = '__rte_dbg__';
+            _d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:999999;background:#ff0;color:#000;padding:4px 8px;font-size:11px;font-family:monospace;white-space:pre-wrap;cursor:pointer';
+            _d.onclick = () => _d.remove();
+            _d.textContent = [
+              'anchorTop: ' + (anchorTop ? anchorTop.nodeName + ' class="' + (anchorTop.className||'') + '"' : 'NULL'),
+              'anchorLi:  ' + (anchorLi  ? anchorLi.nodeName  + ' "' + anchorLi.textContent.slice(0,40) + '"' : 'NULL'),
+              'editor children: ' + [...editor.children].map(c=>c.nodeName).join(', '),
+              '(click to dismiss)'
+            ].join('\n');
+            document.body.appendChild(_d);
+          } catch(ex) { console.error('dbg err', ex); }
 
           // 3. Build separator elements
           const now = new Date();
