@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.98</div>
+      <div class="sidebar-version">v1.11.99</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -10744,25 +10744,48 @@ const renderers = {
         updatedAt:    new Date().toISOString()
       };
 
-      // Strip embedded base64 images before persisting — they can exceed localStorage limits.
+      // Detect embedded base64 images — they can exceed localStorage limits.
+      function _detectBase64Imgs(html) {
+        const d = document.createElement('div');
+        d.innerHTML = html;
+        const imgs = [...d.querySelectorAll('img[src^="data:"]')];
+        const totalBytes = imgs.reduce((sum, img) => {
+          // base64 string length → approximate byte size
+          const b64 = img.src.split(',')[1] || '';
+          return sum + Math.round(b64.length * 0.75);
+        }, 0);
+        return { count: imgs.length, bytes: totalBytes };
+      }
       function _stripBase64Imgs(html) {
         const d = document.createElement('div');
         d.innerHTML = html;
-        const imgs = d.querySelectorAll('img[src^="data:"]');
-        imgs.forEach(img => {
+        d.querySelectorAll('img[src^="data:"]').forEach(img => {
           const ph = document.createElement('span');
           ph.style.cssText = 'background:#fff3cd;border:1px solid #ffc107;padding:1px 5px;border-radius:3px;font-size:11px;color:#856404';
           ph.textContent = '[image — not saved]';
           img.replaceWith(ph);
         });
-        return { html: d.innerHTML, count: imgs.length };
+        return d.innerHTML;
       }
-      const notesStrip = _stripBase64Imgs(entry.notes);
-      const hlStrip    = _stripBase64Imgs(entry.highlights);
-      if (notesStrip.count + hlStrip.count > 0) {
-        entry.notes      = notesStrip.html;
-        entry.highlights = hlStrip.html;
-        alert(`ℹ️ ${notesStrip.count + hlStrip.count} embedded image(s) were removed before saving.\n\nImages pasted directly into notes are too large for local storage. Consider linking to an external image instead.`);
+      function _fmtBytes(b) {
+        return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB'
+             : b >= 1024    ? (b / 1024).toFixed(0)    + ' KB'
+             : b + ' B';
+      }
+      const notesInfo = _detectBase64Imgs(entry.notes);
+      const hlInfo    = _detectBase64Imgs(entry.highlights);
+      const totalImgs  = notesInfo.count + hlInfo.count;
+      const totalBytes = notesInfo.bytes + hlInfo.bytes;
+      if (totalImgs > 0) {
+        const proceed = confirm(
+          `⚠️ Embedded image${totalImgs > 1 ? 's' : ''} detected\n\n` +
+          `${totalImgs} image${totalImgs > 1 ? 's' : ''} · ${_fmtBytes(totalBytes)}\n\n` +
+          `Images pasted directly into notes cannot be saved to local storage.\n\n` +
+          `Click OK to save without the image${totalImgs > 1 ? 's' : ''}, or Cancel to go back and remove them manually.`
+        );
+        if (!proceed) return; // abort — keep modal open with images intact
+        entry.notes      = _stripBase64Imgs(entry.notes);
+        entry.highlights = _stripBase64Imgs(entry.highlights);
       }
 
       const idx = comms.findIndex(c => c.id === entry.id);
