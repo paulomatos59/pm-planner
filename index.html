@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.89</div>
+      <div class="sidebar-version">v1.11.90</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4224,17 +4224,14 @@
           const nextLine = document.createElement('div');
           nextLine.innerHTML = '&#8203;';
 
-          // DEBUG — remove before ship
-          (function(){const d=document.createElement('div');d.style.cssText='position:fixed;top:4px;right:4px;z-index:99999;background:#ff0;color:#000;padding:6px 10px;font-size:11px;border-radius:4px;max-width:340px;word-break:break-all';d.textContent='topBlock:'+topBlock?.nodeName+' topItem:'+topItem?.nodeName+' "'+topItem?.textContent?.slice(0,30)+'"';document.body.appendChild(d);setTimeout(()=>d.remove(),5000);})();
-
-          // 5. Insert separator — if topBlock is a list, split it at the cursor's
-          //    top-level list item so the separator lands AT the cursor position
-          //    rather than at the bottom of the entire list.
+          // 5. Insert separator in correct DOM order using element.after() to chain
+          //    insertions. If topBlock is a list, split it at the cursor's top-level
+          //    list item so the separator lands AT the cursor, not at the bottom.
           if (topBlock && editor.contains(topBlock) &&
               (topBlock.nodeName === 'UL' || topBlock.nodeName === 'OL')) {
             const isLiChild = topItem && topItem.nodeName === 'LI';
 
-            // Collect siblings AFTER topItem — they go into a new list below the separator
+            // Collect siblings AFTER topItem — they will follow the separator
             const afterItems = [];
             if (isLiChild) {
               let sib = topItem.nextSibling;
@@ -4242,37 +4239,26 @@
               afterItems.forEach(n => topBlock.removeChild(n));
             }
 
-            // Insert hr / dateWrapper / nextLine after topBlock
-            const ref = topBlock.nextSibling;
-            const appendOrBefore = (el) => ref ? editor.insertBefore(el, ref) : editor.appendChild(el);
-            appendOrBefore(hr);
-            appendOrBefore(dateWrapper);
-            appendOrBefore(nextLine);
+            // Chain insertions in order: topBlock → hr → dateWrapper → nextLine → afterList
+            topBlock.after(hr);
+            hr.after(dateWrapper);
+            dateWrapper.after(nextLine);
 
-            // Re-attach remaining items in a new list after nextLine
             if (afterItems.length) {
               const afterList = document.createElement(topBlock.nodeName.toLowerCase());
               if (topBlock.className) afterList.className = topBlock.className;
               afterItems.forEach(n => afterList.appendChild(n));
-              const afterRef = nextLine.nextSibling;
-              afterRef ? editor.insertBefore(afterList, afterRef) : editor.appendChild(afterList);
+              nextLine.after(afterList);
             }
 
-            // Clean up an empty topBlock (cursor was on the first and only item)
+            // Remove topBlock if it's now empty (cursor was on the only item)
             if (!topBlock.children.length) topBlock.remove();
 
           } else if (topBlock && editor.contains(topBlock)) {
-            // Plain block (div/p/etc.) — simple insert after
-            const refNode = topBlock.nextSibling;
-            if (refNode) {
-              editor.insertBefore(hr,          refNode);
-              editor.insertBefore(dateWrapper, refNode);
-              editor.insertBefore(nextLine,    refNode);
-            } else {
-              editor.appendChild(hr);
-              editor.appendChild(dateWrapper);
-              editor.appendChild(nextLine);
-            }
+            // Plain block — chain in order after topBlock
+            topBlock.after(hr);
+            hr.after(dateWrapper);
+            dateWrapper.after(nextLine);
           } else {
             editor.appendChild(hr);
             editor.appendChild(dateWrapper);
