@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.0</div>
+      <div class="sidebar-version">v1.12.1</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -5054,7 +5054,10 @@
     function updateHeader() {
       document.getElementById('headerDate').textContent =
         new Date().toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
-      const overdue   = tasks.filter(t => isOverdue(t) && !['timeoff','corporate'].includes(t.taskType) && !t.parentId).length;
+      const _COMM_DONE = ['Done', 'Not Done', 'Not Attended', 'Canceled'];
+      const overdueTaskCount = tasks.filter(t => isOverdue(t) && !['timeoff','corporate'].includes(t.taskType) && !t.parentId).length;
+      const overdueCommCount = comms.filter(c => c.date && c.date < todayStr() && !_COMM_DONE.includes(c.status) && !c.recurrence?.freq).length;
+      const overdue   = overdueTaskCount + overdueCommCount;
       const todayOpen = tasks.filter(t => (t.dueDate||'').slice(0,10) === todayStr() && t.status !== 'Done').length;
       const doneTdy   = tasks.filter(t => t.status === 'Done' && (t.dueDate||'').slice(0,10) === todayStr()).length;
       document.getElementById('headerStats').innerHTML =
@@ -5210,6 +5213,12 @@ const renderers = {
 
       const open          = tasks.filter(t => t.status !== 'Done');
       const overdueList   = open.filter(t => isOverdue(t) && !['timeoff','corporate'].includes(t.taskType) && !t.parentId);
+      const COMM_DONE_STATUSES = ['Done', 'Not Done', 'Not Attended', 'Canceled'];
+      const overdueComms  = comms.filter(c =>
+        c.date && c.date < today &&
+        !COMM_DONE_STATUSES.includes(c.status) &&
+        !c.recurrence?.freq  // skip recurring series (handled per-occurrence)
+      ).sort((a, b) => (a.date < b.date ? -1 : 1));
       const todayList     = open.filter(t => isTaskActiveOn(t, today) && !['timeoff','corporate'].includes(t.taskType));
       const weekList      = open.filter(t => t.dueDate >= monStr && t.dueDate <= sunStr);
       const blockedList   = open.filter(t => t.status === 'Blocked');
@@ -5505,8 +5514,8 @@ const renderers = {
         </div>
 
         <div class="summary-stats">
-          <div class="summary-stat ${overdueList.length > 0 ? 's-danger' : 's-neutral'}" onclick="showView('overdue')">
-            <div class="ss-value">${overdueList.length}</div>
+          <div class="summary-stat ${overdueList.length + overdueComms.length > 0 ? 's-danger' : 's-neutral'}" onclick="showView('overdue')">
+            <div class="ss-value">${overdueList.length + overdueComms.length}</div>
             <div class="ss-label">Overdue</div>
           </div>
           <div class="summary-stat ${blockedList.length > 0 ? 's-danger' : 's-neutral'}" onclick="showView('priorities')">
@@ -5593,12 +5602,24 @@ const renderers = {
 
           <div class="summary-card">
             <div class="summary-card-header">
-              <span class="summary-card-title" style="${overdueList.length > 0 ? 'color:var(--danger)' : ''}">⚠ Overdue</span>
+              <span class="summary-card-title" style="${overdueList.length + overdueComms.length > 0 ? 'color:var(--danger)' : ''}">⚠ Overdue</span>
               <button class="summary-card-link" onclick="showView('overdue')">View all →</button>
             </div>
-            ${overdueList.length === 0
+            ${overdueList.length + overdueComms.length === 0
               ? `<div class="summary-empty">✅ Nothing overdue</div>`
-              : `<div class="summary-task-list">${overdueList.slice(0,6).map(t => {
+              : `<div class="summary-task-list">
+                ${overdueComms.slice(0,3).map(c => {
+                  const proj = c.projectId ? projects.find(p => p.id === c.projectId) : null;
+                  return `<div class="summary-task-item" onclick="openCommModal('${c.id}')" title="${esc(c.title)}">
+                    <div class="s-task-dot" style="background:var(--danger);flex-shrink:0">📅</div>
+                    <div style="flex:1;min-width:0">
+                      <div class="summary-task-title" style="color:var(--danger)">${esc(c.title)}</div>
+                      <div style="font-size:11px;color:var(--text-muted);margin-top:1px">${c.status}${proj ? ' · ' + esc(proj.name) : ''}</div>
+                    </div>
+                    <span class="summary-task-due od">${formatDue(c.date)}</span>
+                  </div>`;
+                }).join('')}
+                ${overdueList.slice(0, 6 - Math.min(overdueComms.length, 3)).map(t => {
                   const proj = projects.find(p => p.id === t.projectId);
                   return `<div class="summary-task-item" onclick="openTaskModal('${t.id}')" title="${esc(t.title)}${t.description?' — '+esc(stripHtml(t.description)):''}${proj?' ['+esc(proj.name)+']':''}">
                     <div class="s-task-dot s-dot-${t.priority.toLowerCase()}"></div>
@@ -5609,7 +5630,7 @@ const renderers = {
                     <span class="summary-task-due od">${formatDue(t.dueDate)}</span>
                   </div>`;
                 }).join('')}
-                ${overdueList.length > 6 ? `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:6px 0">+${overdueList.length-6} more</div>` : ''}
+                ${(overdueList.length + overdueComms.length) > 6 ? `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:6px 0">+${overdueList.length + overdueComms.length - 6} more</div>` : ''}
               </div>`
             }
           </div>
