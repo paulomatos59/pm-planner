@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.94</div>
+      <div class="sidebar-version">v1.11.95</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4185,7 +4185,10 @@
 
           // 2. Walk the ancestor chain to find anchorLi (nearest LI) and anchorTop
           //    (direct child of editor). Both captured before any DOM changes.
+          //    Special case: if the text node is a direct child of the editor,
+          //    node.parentNode === editor, so we use node itself as the anchor.
           let anchorNode = node.nodeType === 3 ? node.parentNode : node;
+          if (anchorNode === editor && node.nodeType === 3) anchorNode = node;
           let anchorLi   = null;
           let anchorTop  = null;
 
