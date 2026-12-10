@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.87</div>
+      <div class="sidebar-version">v1.11.89</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4190,14 +4190,21 @@
           const curRange = sel.getRangeAt(0);
           curRange.insertNode(marker);
 
-          // 3. Walk up from marker to the direct child of editor
+          // 3. Walk up ONCE from marker to find BOTH topBlock (direct child of editor)
+          //    AND topItem (direct child of topBlock, used to split lists).
+          //    Both must be found BEFORE the marker is removed.
           let cur = marker;
+          let topItem = null;
           while (cur.parentNode && cur.parentNode !== editor) {
+            topItem = cur;          // last node before reaching topBlock level
             cur = cur.parentNode;
           }
-          // cur === marker means it was inserted directly into the editor
+          // cur === marker → marker was inserted directly into the editor
           const topBlock = (cur === marker) ? null : cur;
-          marker.remove(); // detach only the marker; topBlock (if any) remains in DOM
+          // topItem is the direct child of topBlock that contains the cursor (may be null)
+          if (topItem === marker) topItem = null;
+
+          marker.remove(); // safe to remove now — topBlock and topItem are captured
 
           // 4. Build separator elements
           const now = new Date();
@@ -4217,17 +4224,15 @@
           const nextLine = document.createElement('div');
           nextLine.innerHTML = '&#8203;';
 
+          // DEBUG — remove before ship
+          (function(){const d=document.createElement('div');d.style.cssText='position:fixed;top:4px;right:4px;z-index:99999;background:#ff0;color:#000;padding:6px 10px;font-size:11px;border-radius:4px;max-width:340px;word-break:break-all';d.textContent='topBlock:'+topBlock?.nodeName+' topItem:'+topItem?.nodeName+' "'+topItem?.textContent?.slice(0,30)+'"';document.body.appendChild(d);setTimeout(()=>d.remove(),5000);})();
+
           // 5. Insert separator — if topBlock is a list, split it at the cursor's
           //    top-level list item so the separator lands AT the cursor position
           //    rather than at the bottom of the entire list.
           if (topBlock && editor.contains(topBlock) &&
               (topBlock.nodeName === 'UL' || topBlock.nodeName === 'OL')) {
-            // Find the direct LI child of topBlock that contains the marker
-            let topItem = marker;
-            while (topItem.parentNode && topItem.parentNode !== topBlock) {
-              topItem = topItem.parentNode;
-            }
-            const isLiChild = topItem && topItem !== marker && topItem.nodeName === 'LI';
+            const isLiChild = topItem && topItem.nodeName === 'LI';
 
             // Collect siblings AFTER topItem — they go into a new list below the separator
             const afterItems = [];
@@ -4236,8 +4241,6 @@
               while (sib) { afterItems.push(sib); sib = sib.nextSibling; }
               afterItems.forEach(n => topBlock.removeChild(n));
             }
-
-            marker.remove();
 
             // Insert hr / dateWrapper / nextLine after topBlock
             const ref = topBlock.nextSibling;
