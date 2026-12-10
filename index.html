@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.90</div>
+      <div class="sidebar-version">v1.11.91</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4183,35 +4183,28 @@
             sel.addRange(cleanRange);
           }
 
-          // 2. Insert a temporary marker at the cursor to reliably locate the
-          //    insertion point — works for plain lines, deeply nested lists, and
-          //    any case where the text node is a direct child of the editor.
-          const marker = document.createElement('span');
-          const curRange = sel.getRangeAt(0);
-          curRange.insertNode(marker);
+          // 2. Find the cursor's nearest block-level ancestor that is a
+          //    direct child of the editor — this is where we insert after.
+          //    Walk from the text node (or element), collect the LI ancestor
+          //    so we can split the list at that point.
+          let anchorNode = node.nodeType === 3 ? node.parentNode : node;
+          let anchorLi   = null; // immediate parent LI (any depth)
+          let anchorTop  = null; // direct child of editor
 
-          // 3. Walk up ONCE from marker to find BOTH topBlock (direct child of editor)
-          //    AND topItem (direct child of topBlock, used to split lists).
-          //    Both must be found BEFORE the marker is removed.
-          let cur = marker;
-          let topItem = null;
-          while (cur.parentNode && cur.parentNode !== editor) {
-            topItem = cur;          // last node before reaching topBlock level
-            cur = cur.parentNode;
+          let walk = anchorNode;
+          while (walk && walk !== editor) {
+            if (walk.nodeName === 'LI' && !anchorLi) anchorLi = walk;
+            if (walk.parentNode === editor)           anchorTop = walk;
+            walk = walk.parentNode;
           }
-          // cur === marker → marker was inserted directly into the editor
-          const topBlock = (cur === marker) ? null : cur;
-          // topItem is the direct child of topBlock that contains the cursor (may be null)
-          if (topItem === marker) topItem = null;
+          if (!anchorTop) anchorTop = anchorNode; // fallback: cursor directly in editor
 
-          marker.remove(); // safe to remove now — topBlock and topItem are captured
-
-          // 4. Build separator elements
+          // 3. Build separator elements
           const now = new Date();
           const dd  = String(now.getDate()).padStart(2, '0');
           const mon = now.toLocaleString('en-US', { month: 'short' });
-          const hr = document.createElement('hr');
-          hr.style.cssText = 'border:none;border-top:1px solid var(--border);margin:6px 0';
+          const sepHr = document.createElement('hr');
+          sepHr.style.cssText = 'border:none;border-top:1px solid var(--border);margin:6px 0';
           const dateWrapper = document.createElement('div');
           dateWrapper.style.cssText = 'margin:2px 0 4px';
           const dateSep = document.createElement('span');
@@ -4224,48 +4217,42 @@
           const nextLine = document.createElement('div');
           nextLine.innerHTML = '&#8203;';
 
-          // 5. Insert separator in correct DOM order using element.after() to chain
-          //    insertions. If topBlock is a list, split it at the cursor's top-level
-          //    list item so the separator lands AT the cursor, not at the bottom.
-          if (topBlock && editor.contains(topBlock) &&
-              (topBlock.nodeName === 'UL' || topBlock.nodeName === 'OL')) {
-            const isLiChild = topItem && topItem.nodeName === 'LI';
-
-            // Collect siblings AFTER topItem — they will follow the separator
-            const afterItems = [];
-            if (isLiChild) {
-              let sib = topItem.nextSibling;
-              while (sib) { afterItems.push(sib); sib = sib.nextSibling; }
-              afterItems.forEach(n => topBlock.removeChild(n));
+          // 4. If cursor is inside a list, split the OUTERMOST list at the
+          //    top-level LI that contains the cursor, moving later siblings
+          //    into a new list that follows the separator.
+          //    Use anchorLi to find the LI that is a direct child of anchorTop.
+          let splitAfterLi = null;
+          if (anchorLi && (anchorTop.nodeName === 'UL' || anchorTop.nodeName === 'OL')) {
+            // Find the direct LI child of anchorTop that wraps the cursor
+            splitAfterLi = anchorLi;
+            while (splitAfterLi.parentNode && splitAfterLi.parentNode !== anchorTop) {
+              splitAfterLi = splitAfterLi.parentNode;
             }
-
-            // Chain insertions in order: topBlock → hr → dateWrapper → nextLine → afterList
-            topBlock.after(hr);
-            hr.after(dateWrapper);
-            dateWrapper.after(nextLine);
-
-            if (afterItems.length) {
-              const afterList = document.createElement(topBlock.nodeName.toLowerCase());
-              if (topBlock.className) afterList.className = topBlock.className;
-              afterItems.forEach(n => afterList.appendChild(n));
-              nextLine.after(afterList);
-            }
-
-            // Remove topBlock if it's now empty (cursor was on the only item)
-            if (!topBlock.children.length) topBlock.remove();
-
-          } else if (topBlock && editor.contains(topBlock)) {
-            // Plain block — chain in order after topBlock
-            topBlock.after(hr);
-            hr.after(dateWrapper);
-            dateWrapper.after(nextLine);
-          } else {
-            editor.appendChild(hr);
-            editor.appendChild(dateWrapper);
-            editor.appendChild(nextLine);
+            if (splitAfterLi.parentNode !== anchorTop) splitAfterLi = null;
           }
 
-          // 6. Move cursor into the new empty line and ensure it's visible
+          const afterItems = [];
+          if (splitAfterLi) {
+            let sib = splitAfterLi.nextSibling;
+            while (sib) { afterItems.push(sib); sib = sib.nextSibling; }
+            afterItems.forEach(s => anchorTop.removeChild(s));
+          }
+
+          // 5. Insert: anchorTop → sepHr → dateWrapper → nextLine [→ afterList]
+          anchorTop.after(sepHr, dateWrapper, nextLine);
+
+          if (afterItems.length) {
+            const afterList = document.createElement(anchorTop.nodeName.toLowerCase());
+            afterItems.forEach(s => afterList.appendChild(s));
+            nextLine.after(afterList);
+          }
+
+          if (anchorTop.nodeName !== 'DIV' && !anchorTop.children.length &&
+              !anchorTop.textContent.trim()) {
+            anchorTop.remove();
+          }
+
+          // 6. Move cursor to the new empty line
           const cr = document.createRange();
           cr.setStart(nextLine, 0);
           cr.collapse(true);
