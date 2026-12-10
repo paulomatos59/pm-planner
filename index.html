@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.92</div>
+      <div class="sidebar-version">v1.11.93</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4203,9 +4203,11 @@
             _d.id = '__rte_dbg__';
             _d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:999999;background:#ff0;color:#000;padding:4px 8px;font-size:11px;font-family:monospace;white-space:pre-wrap;cursor:pointer';
             _d.onclick = () => _d.remove();
+            const siblings = anchorTop ? [...editor.children] : [];
+            const idx = anchorTop ? siblings.indexOf(anchorTop) : -1;
             _d.textContent = [
-              'anchorTop: ' + (anchorTop ? anchorTop.nodeName + ' class="' + (anchorTop.className||'') + '"' : 'NULL'),
-              'anchorLi:  ' + (anchorLi  ? anchorLi.nodeName  + ' "' + anchorLi.textContent.slice(0,40) + '"' : 'NULL'),
+              'anchorTop [' + idx + '/' + (siblings.length-1) + ']: ' + (anchorTop ? anchorTop.nodeName + ' "' + anchorTop.textContent.slice(0,50) + '"' : 'NULL'),
+              'anchorLi: ' + (anchorLi ? '"' + anchorLi.textContent.slice(0,50) + '"' : 'NULL'),
               'editor children: ' + [...editor.children].map(c=>c.nodeName).join(', '),
               '(click to dismiss)'
             ].join('\n');
@@ -4252,17 +4254,21 @@
           }
 
           // 5. Insert: anchorTop → sepHr → dateWrapper → nextLine [→ afterList]
-          anchorTop.after(sepHr, dateWrapper, nextLine);
-
-          if (afterItems.length) {
-            const afterList = document.createElement(anchorTop.nodeName.toLowerCase());
-            afterItems.forEach(s => afterList.appendChild(s));
-            nextLine.after(afterList);
-          }
-
-          if (anchorTop.nodeName !== 'DIV' && !anchorTop.children.length &&
-              !anchorTop.textContent.trim()) {
-            anchorTop.remove();
+          if (anchorTop && editor.contains(anchorTop)) {
+            anchorTop.after(sepHr, dateWrapper, nextLine);
+            if (afterItems.length) {
+              const afterList = document.createElement(
+                (anchorTop.nodeName === 'UL' || anchorTop.nodeName === 'OL')
+                  ? anchorTop.nodeName.toLowerCase() : 'ul');
+              afterItems.forEach(s => afterList.appendChild(s));
+              nextLine.after(afterList);
+            }
+            if ((anchorTop.nodeName === 'UL' || anchorTop.nodeName === 'OL') &&
+                !anchorTop.children.length) anchorTop.remove();
+          } else {
+            editor.appendChild(sepHr);
+            editor.appendChild(dateWrapper);
+            editor.appendChild(nextLine);
           }
 
           // 6. Move cursor to the new empty line
