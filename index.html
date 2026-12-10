@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.11.86</div>
+      <div class="sidebar-version">v1.11.87</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4217,8 +4217,49 @@
           const nextLine = document.createElement('div');
           nextLine.innerHTML = '&#8203;';
 
-          // 5. Insert after topBlock (after the whole <ul> when cursor is in a list)
-          if (topBlock && editor.contains(topBlock)) {
+          // 5. Insert separator — if topBlock is a list, split it at the cursor's
+          //    top-level list item so the separator lands AT the cursor position
+          //    rather than at the bottom of the entire list.
+          if (topBlock && editor.contains(topBlock) &&
+              (topBlock.nodeName === 'UL' || topBlock.nodeName === 'OL')) {
+            // Find the direct LI child of topBlock that contains the marker
+            let topItem = marker;
+            while (topItem.parentNode && topItem.parentNode !== topBlock) {
+              topItem = topItem.parentNode;
+            }
+            const isLiChild = topItem && topItem !== marker && topItem.nodeName === 'LI';
+
+            // Collect siblings AFTER topItem — they go into a new list below the separator
+            const afterItems = [];
+            if (isLiChild) {
+              let sib = topItem.nextSibling;
+              while (sib) { afterItems.push(sib); sib = sib.nextSibling; }
+              afterItems.forEach(n => topBlock.removeChild(n));
+            }
+
+            marker.remove();
+
+            // Insert hr / dateWrapper / nextLine after topBlock
+            const ref = topBlock.nextSibling;
+            const appendOrBefore = (el) => ref ? editor.insertBefore(el, ref) : editor.appendChild(el);
+            appendOrBefore(hr);
+            appendOrBefore(dateWrapper);
+            appendOrBefore(nextLine);
+
+            // Re-attach remaining items in a new list after nextLine
+            if (afterItems.length) {
+              const afterList = document.createElement(topBlock.nodeName.toLowerCase());
+              if (topBlock.className) afterList.className = topBlock.className;
+              afterItems.forEach(n => afterList.appendChild(n));
+              const afterRef = nextLine.nextSibling;
+              afterRef ? editor.insertBefore(afterList, afterRef) : editor.appendChild(afterList);
+            }
+
+            // Clean up an empty topBlock (cursor was on the first and only item)
+            if (!topBlock.children.length) topBlock.remove();
+
+          } else if (topBlock && editor.contains(topBlock)) {
+            // Plain block (div/p/etc.) — simple insert after
             const refNode = topBlock.nextSibling;
             if (refNode) {
               editor.insertBefore(hr,          refNode);
