@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.1</div>
+      <div class="sidebar-version">v1.12.2</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -12318,8 +12318,8 @@ const renderers = {
       }
 
       // Linked Meeting & Thread
-      refreshTaskCommOptions(t?.commId || null);
-      refreshTaskFollowupOptions(t?.followupId || null);
+      refreshTaskCommOptions(t?.commId || '');
+      refreshTaskFollowupOptions(t?.followupId || '');
       setTimeout(renderTaskLinkedSection, 0);
 
       // ── Thread Action section ──
