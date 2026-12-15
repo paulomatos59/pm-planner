@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.2</div>
+      <div class="sidebar-version">v1.12.3</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -10732,7 +10732,7 @@ const renderers = {
       document.getElementById('commBtnDelete').style.display = c ? 'inline-flex' : 'none';
 
       // Linked Thread
-      refreshCommFollowupOptions(c?.followupId || null);
+      refreshCommFollowupOptions(c?.followupId || '');
       setTimeout(renderCommLinkedSection, 0);
 
       // Tasks section — available even for a new (unsaved) comm, since tasks
@@ -12947,10 +12947,10 @@ const renderers = {
       sel.innerHTML = html;
     }
 
-    function refreshFollowupCommOptions(selectedCommId = null) {
+    function refreshFollowupCommOptions(selectedCommId = undefined) {
       const sel = document.getElementById('followupCommId');
       if (!sel) return;
-      const current = selectedCommId !== null ? selectedCommId : sel.value;
+      const current = selectedCommId !== undefined ? selectedCommId : sel.value;
       const td = todayStr();
       const sorted = [...comms].sort((a,b) => (b.date||'').localeCompare(a.date||''));
       const upcoming = sorted.filter(c => (c.date||'') >= td);
@@ -12963,10 +12963,10 @@ const renderers = {
     }
 
     // Populate comm modal's Linked Thread select
-    function refreshCommFollowupOptions(selectedFuId = null) {
+    function refreshCommFollowupOptions(selectedFuId = undefined) {
       const sel = document.getElementById('commFollowupId');
       if (!sel) return;
-      const current = selectedFuId !== null ? selectedFuId : sel.value;
+      const current = selectedFuId !== undefined ? selectedFuId : sel.value;
       const sorted = [...followups].sort((a,b) => (a.topic||'').localeCompare(b.topic||''));
       const open   = sorted.filter(f => f.status !== 'Resolved');
       const closed = sorted.filter(f => f.status === 'Resolved');
@@ -12978,10 +12978,10 @@ const renderers = {
     }
 
     // Populate task modal's Linked Meeting select
-    function refreshTaskCommOptions(selectedCommId = null) {
+    function refreshTaskCommOptions(selectedCommId = undefined) {
       const sel = document.getElementById('taskCommId');
       if (!sel) return;
-      const current = selectedCommId !== null ? selectedCommId : sel.value;
+      const current = selectedCommId !== undefined ? selectedCommId : sel.value;
       const td = todayStr();
       const sorted = [...comms].sort((a,b) => (b.date||'').localeCompare(a.date||''));
       const upcoming = sorted.filter(c => (c.date||'') >= td);
@@ -12994,10 +12994,10 @@ const renderers = {
     }
 
     // Populate task modal's Linked Thread select
-    function refreshTaskFollowupOptions(selectedFuId = null) {
+    function refreshTaskFollowupOptions(selectedFuId = undefined) {
       const sel = document.getElementById('taskFollowupId');
       if (!sel) return;
-      const current = selectedFuId !== null ? selectedFuId : sel.value;
+      const current = selectedFuId !== undefined ? selectedFuId : sel.value;
       const sorted = [...followups].sort((a,b) => (a.topic||'').localeCompare(b.topic||''));
       const open   = sorted.filter(f => f.status !== 'Resolved');
       const closed = sorted.filter(f => f.status === 'Resolved');
@@ -13316,7 +13316,7 @@ const renderers = {
       document.getElementById('followupTopic').style.borderColor    = '';
       mppInit('followupProjPicker', f?.projectIds || (preId ? [preId] : []));
       refreshFollowupTaskOptions(f?.taskId || null);
-      refreshFollowupCommOptions(f?.commId || null);
+      refreshFollowupCommOptions(f?.commId || '');
       setTimeout(renderFollowupLinkedSection, 0);
 
       document.getElementById('followupModal').classList.remove('hidden');
