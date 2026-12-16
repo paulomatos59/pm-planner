@@ -1030,6 +1030,10 @@
     .dp-ticker-sep { display:inline-block;margin:0 16px;opacity:0.25;font-size:14px; }
     .dp-ticker-btn { flex-shrink:0;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.25);border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:9px;color:rgba(255,255,255,0.9);transition:background .15s; }
     .dp-ticker-btn:hover { background:rgba(255,255,255,0.28); }
+    .home-highlight-row { display:flex;align-items:center;gap:7px;padding:7px 0 4px;border-top:1px solid var(--border);margin-top:8px;cursor:pointer;user-select:none; }
+    .home-highlight-row input[type=checkbox] { width:14px;height:14px;cursor:pointer;accent-color:var(--primary);flex-shrink:0; }
+    .home-highlight-row span { font-size:12px;color:var(--text-muted);font-weight:500; }
+    .home-highlight-row.active span { color:var(--primary);font-weight:600; }
     .summary-greeting { font-size: 21px; font-weight: 700; }
     .summary-date { font-size: 13px; opacity: 0.75; margin-top: 3px; }
     .summary-focus { font-size: 13px; margin-top: 12px; background: rgba(255,255,255,0.18); display: inline-flex; align-items: flex-start; gap: 6px; padding: 5px 14px; border-radius: 20px; }
@@ -1743,7 +1747,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.3</div>
+      <div class="sidebar-version">v1.12.4</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -1972,6 +1976,10 @@
               <div class="rte-editor" id="taskHighlights" contenteditable="true" data-placeholder="Key points to keep at a glance…"
                    onkeydown="rteKeyDown(event)" onkeyup="tskHlUpdateToolbar()" onmouseup="tskHlUpdateToolbar()" onfocus="tskHlUpdateToolbar()" onclick="tskHlCloseColor()" oninput="scheduleDraftSave('task')"></div>
             </div>
+            <label class="home-highlight-row" id="taskHomeHighlightRow" onclick="this.classList.toggle('active',document.getElementById('taskHomeHighlight').checked)">
+              <input type="checkbox" id="taskHomeHighlight" onchange="this.closest('.home-highlight-row').classList.toggle('active',this.checked);scheduleDraftSave('task')">
+              <span>📌 Show in Homepage Feed</span>
+            </label>
           </div>
 
           <!-- Task/Event fields (Status, Category, Assign to shown for both types) -->
@@ -2331,6 +2339,10 @@
               <div class="rte-editor" id="commHighlights" contenteditable="true" data-placeholder="Key points to keep at a glance…"
                    onkeydown="rteKeyDown(event)" onkeyup="cmmHlUpdateToolbar()" onmouseup="cmmHlUpdateToolbar()" onfocus="cmmHlUpdateToolbar()" onclick="cmmHlCloseColor()" oninput="scheduleDraftSave('comm')"></div>
             </div>
+            <label class="home-highlight-row" id="commHomeHighlightRow">
+              <input type="checkbox" id="commHomeHighlight" onchange="this.closest('.home-highlight-row').classList.toggle('active',this.checked);scheduleDraftSave('comm')">
+              <span>📌 Show in Homepage Feed</span>
+            </label>
           </div>
 
           <div class="form-group">
@@ -2905,6 +2917,10 @@
               <div class="rte-editor" id="followupHighlights" contenteditable="true" data-placeholder="Key points to keep at a glance…"
                    onkeydown="rteKeyDown(event)" onkeyup="hlRteUpdateToolbar()" onmouseup="hlRteUpdateToolbar()" onfocus="hlRteUpdateToolbar()" onclick="hlRteCloseColorPicker()" oninput="scheduleDraftSave('followup')"></div>
             </div>
+            <label class="home-highlight-row" id="followupHomeHighlightRow">
+              <input type="checkbox" id="followupHomeHighlight" onchange="this.closest('.home-highlight-row').classList.toggle('active',this.checked);scheduleDraftSave('followup')">
+              <span>📌 Show in Homepage Feed</span>
+            </label>
           </div>
 
           <div class="form-group">
@@ -3521,64 +3537,31 @@
       return SPRINTS.find(s => today >= s.start && today <= s.end) || null;
     }
     function weekTickerHtml() {
-      const pad2 = n => String(n).padStart(2,'0');
-      const toStr = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
-      const now = new Date(); now.setHours(0,0,0,0);
-      const dow = now.getDay(); // 0=Sun, 5=Fri, 6=Sat
-      const msStart = new Date(now); msStart.setDate(now.getDate() + (dow === 0 ? -6 : 1 - dow));
-      // On Friday/Saturday/Sunday extend window to end of *next* week so the feed stays populated
-      const weeksAhead = (dow >= 5 || dow === 0) ? 2 : 1;
-      const msEnd = new Date(msStart); msEnd.setDate(msStart.getDate() + (weeksAhead * 7) - 1);
-      const ws = toStr(msStart), we = toStr(msEnd);
-      const fmtD = s => {
-        const d = new Date(s + 'T00:00:00');
-        return d.toLocaleDateString('en-US', { weekday:'short', day:'numeric', month:'short' });
-      };
-      const todayS = toStr(now); // today as YYYY-MM-DD
-      const tomorrowD = new Date(now); tomorrowD.setDate(now.getDate() + 1);
-      const tomorrowS = toStr(tomorrowD); // start from tomorrow
-      // Meetings only — grouped by day
-      const byDay = {}; // date → [{title, id}]
-      comms.forEach(c => {
-        if (!c.date) return;
-        const title = c.title || 'Untitled';
-        const pushDay = (d, id) => {
-          if (!byDay[d]) byDay[d] = [];
-          byDay[d].push({ title, id });
-        };
-        if (c.recurrence && c.recurrence.freq) {
-          const cap = (c.recurrence.endDate && c.recurrence.endDate < we) ? c.recurrence.endDate : we;
-          if (c.date > we) return;
-          if (c.recurrence.endDate && c.recurrence.endDate < tomorrowS) return;
-          const occs = getAllOccurrences(c, 'date', cap);
-          const overrides = c.dateOverrides || {};
-          occs.forEach(orig => {
-            const actual = overrides[orig] || orig;
-            if (actual < tomorrowS || actual > we) return;
-            if (c.notDoneOccurrences && c.notDoneOccurrences[actual]) return;
-            pushDay(actual, c.id);
-          });
-        } else {
-          if (c.status === 'Canceled') return;
-          const d = c.date.slice(0,10);
-          if (d < tomorrowS || d > we) return;
-          pushDay(d, c.id);
-        }
-      });
-      const days = Object.keys(byDay).sort();
-      if (days.length === 0) return '';
+      // Build feed from items marked "Show in Homepage Feed" (homeHighlight=true)
+      const items = [];
+      const COMM_ICONS_T = { Meeting:'🤝', Slack:'💬', Email:'📧', Phone:'📞' };
+
+      tasks.filter(t => t.homeHighlight && t.status !== 'Done' && !['timeoff','corporate'].includes(t.taskType))
+        .forEach(t => items.push({ icon: '📋', title: t.title, sub: t.dueDate || '', open: `openTaskModal('${t.id}')` }));
+
+      comms.filter(c => c.homeHighlight)
+        .forEach(c => items.push({ icon: COMM_ICONS_T[c.type] || '🤝', title: c.title, sub: c.date || '', open: `openCommModal('${c.id}')` }));
+
+      followups.filter(f => f.homeHighlight && f.status !== 'Resolved')
+        .forEach(f => items.push({ icon: '📌', title: f.topic, sub: f.status || '', open: `openFollowupModal('${f.id}')` }));
+
+      if (items.length === 0) return '';
+
       const sep = `<span class="dp-ticker-sep">|</span>`;
-      // Each day renders as: "Mon, Nov 30  Title1; Title2; Title3"
-      const renderDay = date => {
-        const meetings = byDay[date];
-        const titlesHtml = meetings.map((m, i) => {
-          const comma = i < meetings.length - 1 ? '<span style="opacity:.5">;</span> ' : '';
-          return `<span class="dp-ticker-item" onclick="openCommModal('${m.id}')" style="cursor:pointer" title="${esc(m.title)}"><span style="font-weight:600;text-decoration:underline;text-underline-offset:2px;text-decoration-color:rgba(255,255,255,0.35)">${esc(m.title)}</span></span>${comma}`;
-        }).join('');
-        return `<span class="dp-ticker-item"><span style="opacity:.55;font-size:10px;margin-right:5px">${fmtD(date)}</span>${titlesHtml}</span>`;
-      };
-      const content = days.map(renderDay).join(sep) + sep;
-      const dur = Math.max(20, days.length * 8);
+      const content = items.map(item =>
+        `<span class="dp-ticker-item" onclick="${item.open}" style="cursor:pointer" title="${esc(item.title)}">` +
+        `<span style="margin-right:4px">${item.icon}</span>` +
+        `<span style="font-weight:600;text-decoration:underline;text-underline-offset:2px;text-decoration-color:rgba(255,255,255,0.35)">${esc(item.title)}</span>` +
+        `${item.sub ? `<span style="opacity:.55;font-size:10px;margin-left:5px">${esc(item.sub)}</span>` : ''}` +
+        `</span>`
+      ).join(sep) + sep;
+
+      const dur = Math.max(20, items.length * 10);
       return `
         <div class="dp-ticker-wrap">
           <div class="dp-ticker-scroll">
@@ -10690,6 +10673,8 @@ const renderers = {
 
       // Status
       document.getElementById('commStatus').value = c?.status || 'Planned';
+      const _cHH = document.getElementById('commHomeHighlight');
+      if (_cHH) { _cHH.checked = c?.homeHighlight || false; _cHH.closest('.home-highlight-row')?.classList.toggle('active', !!c?.homeHighlight); }
 
       // Type buttons
       document.querySelectorAll('.comm-type-btn').forEach(btn => {
@@ -10830,6 +10815,7 @@ const renderers = {
         dateOverrides:        editingCommId ? (comms.find(c => c.id === editingCommId)?.dateOverrides || {}) : {},
         autoTaskState:        editingCommId ? (comms.find(c => c.id === editingCommId)?.autoTaskState || {}) : {},
         followupId:   document.getElementById('commFollowupId').value || null,
+        homeHighlight: document.getElementById('commHomeHighlight')?.checked || false,
         createdAt:    editingCommId ? (comms.find(c => c.id === editingCommId)?.createdAt || new Date().toISOString()) : new Date().toISOString(),
         updatedAt:    new Date().toISOString()
       };
@@ -12276,6 +12262,8 @@ const renderers = {
       document.getElementById('taskDueTime').value  = t?.dueTime || '';
       document.getElementById('taskStatus').value   = t?.status || 'Todo';
       document.getElementById('taskHours').value    = t?.estimatedHours ?? (isNew ? 0.5 : '');
+      const _tHH = document.getElementById('taskHomeHighlight');
+      if (_tHH) { _tHH.checked = t?.homeHighlight || false; _tHH.closest('.home-highlight-row')?.classList.toggle('active', !!t?.homeHighlight); }
       document.getElementById('taskTitle').style.borderColor    = '';
       document.getElementById('taskStartDate').style.borderColor = '';
       document.getElementById('taskDueDate').style.borderColor   = '';
@@ -12430,6 +12418,7 @@ const renderers = {
         updatedAt:      new Date().toISOString(),
         commId:         document.getElementById('taskCommId').value     || null,
         followupId:     document.getElementById('taskFollowupId').value  || null,
+        homeHighlight:  document.getElementById('taskHomeHighlight')?.checked || false,
         completedAt:    document.getElementById('taskStatus').value === 'Done'
                           ? (existing?.completedAt || new Date().toISOString())
                           : null
@@ -13314,6 +13303,8 @@ const renderers = {
       document.getElementById('followupStatus').value               = f?.status || 'Open';
       document.getElementById('followupDueDate').value              = f?.dueDate || '';
       document.getElementById('followupTopic').style.borderColor    = '';
+      const _fHH = document.getElementById('followupHomeHighlight');
+      if (_fHH) { _fHH.checked = f?.homeHighlight || false; _fHH.closest('.home-highlight-row')?.classList.toggle('active', !!f?.homeHighlight); }
       mppInit('followupProjPicker', f?.projectIds || (preId ? [preId] : []));
       refreshFollowupTaskOptions(f?.taskId || null);
       refreshFollowupCommOptions(f?.commId || '');
@@ -13351,6 +13342,7 @@ const renderers = {
         dueDate:   document.getElementById('followupDueDate').value || null,
         notes:      document.getElementById('followupNotes').innerHTML.trim(),
         highlights: document.getElementById('followupHighlights').innerHTML.trim(),
+        homeHighlight: document.getElementById('followupHomeHighlight')?.checked || false,
         status:    document.getElementById('followupStatus').value,
         createdAt: existing?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString()
