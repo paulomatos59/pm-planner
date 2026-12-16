@@ -1747,7 +1747,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.4</div>
+      <div class="sidebar-version">v1.12.5</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -3561,12 +3561,14 @@
         `</span>`
       ).join(sep) + sep;
 
+      // Spacer between copies ensures the two halves never both appear in the viewport
+      const spacer = `<span style="display:inline-block;min-width:60vw"></span>`;
       const dur = Math.max(20, items.length * 10);
       return `
         <div class="dp-ticker-wrap">
           <div class="dp-ticker-scroll">
             <div class="dp-ticker-track" id="dpTickerTrack" style="--dp-ticker-dur:${dur}s">
-              ${content}${content}
+              ${content}${spacer}${content}${spacer}
             </div>
           </div>
           <button class="dp-ticker-btn" id="dpTickerBtn" onclick="toggleTicker()" title="Play / Pause feed">▶</button>
