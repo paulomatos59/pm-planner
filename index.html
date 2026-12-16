@@ -1747,7 +1747,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.13</div>
+      <div class="sidebar-version">v1.12.14</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -5252,15 +5252,16 @@ const renderers = {
       // Upcoming comms: one-off comms + recurring comm occurrences within the week
       const upcomingComms = [];
       comms.forEach(c => {
-        if (c.status === 'Canceled') return;
+        if (c.status === 'Canceled' || c.status === 'Not Attended') return;
         if (c.recurrence && c.recurrence.freq) {
           const occs = getAllOccurrences(c, 'date', sunStr);
           const overrides = c.dateOverrides || {};
           occs.forEach(orig => {
             const actual = overrides[orig] || orig;
             if (actual > today && actual <= sunStr) {
-              const isCanceled = !!(c.notDoneOccurrences && c.notDoneOccurrences[actual]);
-              if (!isCanceled) upcomingComms.push({ ...c, date: actual, _kind: 'comm' });
+              const isCanceled    = !!(c.notDoneOccurrences     && c.notDoneOccurrences[actual]);
+              const isNotAttended = !!(c.notAttendedOccurrences && c.notAttendedOccurrences[actual]);
+              if (!isCanceled && !isNotAttended) upcomingComms.push({ ...c, date: actual, _kind: 'comm' });
             }
           });
         } else if (c.date && c.date > today && c.date <= sunStr) {
