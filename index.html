@@ -1747,7 +1747,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.7</div>
+      <div class="sidebar-version">v1.12.8</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -5225,7 +5225,7 @@ const renderers = {
         const od  = open.filter(t => isTaskActiveOn(t, ds) && isOverdue({...t, dueDate:ds})).length;
         const dayComms = comms.filter(c => c.date === ds || isRecurCommDueToday(c, ds))
           .sort((a,b) => (a.startTime||'').localeCompare(b.startTime||''));
-        return { date: d, str: ds, count: cnt, overdue: ds < today && cnt > 0, isToday: ds === today, dayComms };
+        return { date: d, str: ds, count: cnt, overdue: od > 0, isToday: ds === today, dayComms };
       });
 
       // Top tasks for today: overdue first, then open today's, then done today's
