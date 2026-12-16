@@ -1747,7 +1747,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.6</div>
+      <div class="sidebar-version">v1.12.7</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4089,9 +4089,9 @@
     // dueDate (end date) that would otherwise match every day between start and end.
     function isTaskActiveOn(t, ds) {
       if (!ds) return false;
+      if (t.status === 'Done') return false;
       const due = (t.dueDate || '').slice(0, 10);
       if (due === ds) return true;
-      if (t.status === 'Done') return false;
       if (isRecurDueToday(t, ds)) return true;
       // Multi-day span: startDate ≤ ds ≤ dueDate — non-recurring only (recurring tasks use endDate as dueDate)
       if (!t.recurrence?.freq && t.startDate && t.startDate <= ds && due > ds) return true;
