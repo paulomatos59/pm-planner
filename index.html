@@ -1747,7 +1747,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.9</div>
+      <div class="sidebar-version">v1.12.10</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -5222,7 +5222,7 @@ const renderers = {
         const d   = new Date(mon); d.setDate(mon.getDate() + i);
         const ds  = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
         const cnt = open.filter(t => isTaskActiveOn(t, ds)).length;
-        const od  = open.filter(t => isTaskActiveOn(t, ds) && isOverdue({...t, dueDate:ds}) && !['timeoff','corporate'].includes(t.taskType) && !t.parentId).length;
+        const od  = open.filter(t => isTaskActiveOn(t, ds) && isOverdue(t) && !['timeoff','corporate'].includes(t.taskType) && !t.parentId).length;
         const dayComms = comms.filter(c => c.date === ds || isRecurCommDueToday(c, ds))
           .sort((a,b) => (a.startTime||'').localeCompare(b.startTime||''));
         return { date: d, str: ds, count: cnt, overdue: od > 0, isToday: ds === today, dayComms };
