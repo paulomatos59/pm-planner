@@ -1747,7 +1747,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.5</div>
+      <div class="sidebar-version">v1.12.6</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -3561,17 +3561,9 @@
         `</span>`
       ).join(sep) + sep;
 
-      // Spacer between copies ensures the two halves never both appear in the viewport
-      const spacer = `<span style="display:inline-block;min-width:60vw"></span>`;
-      const dur = Math.max(20, items.length * 10);
       return `
-        <div class="dp-ticker-wrap">
-          <div class="dp-ticker-scroll">
-            <div class="dp-ticker-track" id="dpTickerTrack" style="--dp-ticker-dur:${dur}s">
-              ${content}${spacer}${content}${spacer}
-            </div>
-          </div>
-          <button class="dp-ticker-btn" id="dpTickerBtn" onclick="toggleTicker()" title="Play / Pause feed">▶</button>
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 0;margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,0.12);">
+          ${content}
         </div>`;
     }
     // ── Sidebar collapse (desktop init) ──
