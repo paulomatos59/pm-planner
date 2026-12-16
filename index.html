@@ -1770,7 +1770,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.16</div>
+      <div class="sidebar-version">v1.12.17</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4859,13 +4859,12 @@
       panel.classList.toggle('hidden');
       if (!panel.classList.contains('hidden')) {
         // Populate the reference TZ select with current clocks
-        const list = tzLoad();
         const sel = document.getElementById('tzPreviewTzSelect');
         if (sel) {
-          sel.innerHTML = list.map(item =>
-            `<option value="${item.tz}" ${item.tz === _tzPreviewTz ? 'selected' : ''}>${esc(item.label)}</option>`
+          sel.innerHTML = TZ_PRESETS.map(p =>
+            `<option value="${p.tz}" ${p.tz === _tzPreviewTz ? 'selected' : ''}>${esc(p.label)} (${p.country})</option>`
           ).join('');
-          if (!_tzPreviewTz && list.length) _tzPreviewTz = list[0].tz;
+          if (!_tzPreviewTz) _tzPreviewTz = TZ_PRESETS[0].tz;
         }
         const inp = document.getElementById('tzPreviewTimeInput');
         if (inp) inp.value = _tzPreviewTime || '';
@@ -4942,7 +4941,7 @@
             <input type="time" id="tzPreviewTimeInput" value="${_tzPreviewTime}" oninput="tzUpdatePreview()" placeholder="16:00">
             <div class="tz-preview-label" style="margin-top:4px">Reference timezone</div>
             <select id="tzPreviewTzSelect" onchange="_tzPreviewTz=this.value;tzUpdatePreview()">
-              ${list.map(item => `<option value="${item.tz}" ${item.tz === _tzPreviewTz ? 'selected' : ''}>${esc(item.label)}</option>`).join('')}
+              ${TZ_PRESETS.map(p => `<option value="${p.tz}" ${p.tz === _tzPreviewTz ? 'selected' : ''}>${esc(p.label)} (${p.country})</option>`).join('')}
             </select>
             <button class="tz-preview-clear" onclick="tzClearPreview()">✕ Clear preview</button>
           </div>
