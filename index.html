@@ -1770,7 +1770,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.15</div>
+      <div class="sidebar-version">v1.12.16</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4847,8 +4847,8 @@
       const localOffsetMs = localRef - utcRef;  // ms offset browser → UTC
       // Adjust: naive was parsed in browser local time; we want it in fromTz time
       const utcMs = naive.getTime() + localOffsetMs - fromOffsetMs;
-      return new Intl.DateTimeFormat('en-GB', {
-        hour: '2-digit', minute: '2-digit', timeZone: toTz, hour12: false
+      return new Intl.DateTimeFormat('en-US', {
+        hour: 'numeric', minute: '2-digit', timeZone: toTz, hour12: true
       }).format(new Date(utcMs));
     }
 
