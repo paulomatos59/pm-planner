@@ -1065,7 +1065,30 @@
       padding: 7px 14px; min-width: 40px; height: 56px; transition: all 0.15s; line-height: 1;
     }
     .tz-add-btn:hover { background: rgba(255,255,255,0.22); color: #fff; border-color: rgba(255,255,255,0.6); }
-    .tz-add-wrap { position: relative; }
+    .tz-add-wrap { position: relative; display:flex; flex-direction:column; gap:4px; }
+    .tz-eye-btn {
+      background: rgba(255,255,255,0.1); border: 1.5px dashed rgba(255,255,255,0.35);
+      border-radius: 8px; color: rgba(255,255,255,0.6); font-size: 13px; cursor: pointer;
+      padding: 4px 8px; transition: all 0.15s; line-height: 1; white-space: nowrap;
+    }
+    .tz-eye-btn:hover { background: rgba(255,255,255,0.22); color: #fff; border-color: rgba(255,255,255,0.6); }
+    .tz-eye-btn.active { background: rgba(255,255,255,0.28); color: #ffd700; border-color: rgba(255,210,0,0.6); border-style: solid; }
+    .tz-chip.tz-preview-mode .tz-time { color: #ffd700; }
+    .tz-chip.tz-preview-mode { border-color: rgba(255,210,0,0.4); }
+    .tz-preview-panel {
+      position: absolute; top: calc(100% + 8px); right: 0; z-index: 500;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.18); padding: 12px 14px; width: 220px;
+    }
+    .tz-preview-panel.hidden { display: none; }
+    .tz-preview-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+    .tz-preview-panel input[type=time], .tz-preview-panel select {
+      width: 100%; border: 1px solid var(--border); border-radius: 6px;
+      padding: 6px 8px; font-size: 13px; font-family: inherit;
+      background: var(--bg); color: var(--text); outline: none; margin-bottom: 8px;
+    }
+    .tz-preview-clear { width: 100%; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--danger); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .tz-preview-clear:hover { background: #fff0f0; }
     .tz-popup {
       position: absolute; top: calc(100% + 8px); left: 0; z-index: 500;
       background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
@@ -1747,7 +1770,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.14</div>
+      <div class="sidebar-version">v1.12.15</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -4703,7 +4726,9 @@
     /* ── End RTE ── */
 
     /* ── Timezone Clocks ── */
-    let _tzInterval = null;
+    let _tzInterval   = null;
+    let _tzPreviewTime = ''; // HH:MM when in preview mode
+    let _tzPreviewTz   = ''; // reference timezone for preview
 
     const TZ_PRESETS = [
       { label: 'Lisbon',        country: 'Portugal',    tz: 'Europe/Lisbon' },
@@ -4806,16 +4831,99 @@
       return `UTC${sign}${h}${m ? ':' + String(m).padStart(2,'0') : ''}`;
     }
 
+    // Convert HH:MM from fromTz to toTz using today's date as anchor
+    function tzConvertTime(fromTz, toTz, timeHHMM) {
+      const [h, m] = timeHHMM.split(':').map(Number);
+      const now = new Date();
+      // Get today's date string in fromTz
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: fromTz }).format(now);
+      // Parse as if in browser local time (we'll adjust below)
+      const naive = new Date(`${today}T${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:00`);
+      // Compute UTC offsets for browser's local TZ and fromTz
+      const utcRef   = new Date(now.toLocaleString('en-US', { timeZone: 'UTC' }));
+      const fromRef  = new Date(now.toLocaleString('en-US', { timeZone: fromTz }));
+      const localRef = new Date(now.toLocaleString('en-US', { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
+      const fromOffsetMs  = fromRef  - utcRef;  // ms offset fromTz → UTC
+      const localOffsetMs = localRef - utcRef;  // ms offset browser → UTC
+      // Adjust: naive was parsed in browser local time; we want it in fromTz time
+      const utcMs = naive.getTime() + localOffsetMs - fromOffsetMs;
+      return new Intl.DateTimeFormat('en-GB', {
+        hour: '2-digit', minute: '2-digit', timeZone: toTz, hour12: false
+      }).format(new Date(utcMs));
+    }
+
+    function tzTogglePreviewPanel(e) {
+      e.stopPropagation();
+      const panel = document.getElementById('tzPreviewPanel');
+      if (!panel) return;
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden')) {
+        // Populate the reference TZ select with current clocks
+        const list = tzLoad();
+        const sel = document.getElementById('tzPreviewTzSelect');
+        if (sel) {
+          sel.innerHTML = list.map(item =>
+            `<option value="${item.tz}" ${item.tz === _tzPreviewTz ? 'selected' : ''}>${esc(item.label)}</option>`
+          ).join('');
+          if (!_tzPreviewTz && list.length) _tzPreviewTz = list[0].tz;
+        }
+        const inp = document.getElementById('tzPreviewTimeInput');
+        if (inp) inp.value = _tzPreviewTime || '';
+        setTimeout(() => { if (inp) inp.focus(); }, 50);
+      }
+    }
+
+    function tzUpdatePreview() {
+      const time = document.getElementById('tzPreviewTimeInput')?.value;
+      const tz   = document.getElementById('tzPreviewTzSelect')?.value;
+      _tzPreviewTime = time || '';
+      _tzPreviewTz   = tz   || '';
+      // Update chip times directly without full re-render
+      const list = tzLoad();
+      const eyeBtn = document.getElementById('tzEyeBtn');
+      list.forEach((item, i) => {
+        const timeEl = document.getElementById(`tz-t-${i}`);
+        const chip   = timeEl?.closest('.tz-chip');
+        if (!timeEl) return;
+        if (_tzPreviewTime && _tzPreviewTz) {
+          timeEl.textContent = tzConvertTime(_tzPreviewTz, item.tz, _tzPreviewTime);
+          chip?.classList.add('tz-preview-mode');
+        } else {
+          timeEl.textContent = tzGetTime(item.tz);
+          chip?.classList.remove('tz-preview-mode');
+        }
+      });
+      if (eyeBtn) eyeBtn.classList.toggle('active', !!(_tzPreviewTime && _tzPreviewTz));
+    }
+
+    function tzClearPreview() {
+      _tzPreviewTime = '';
+      _tzPreviewTz   = '';
+      const panel = document.getElementById('tzPreviewPanel');
+      if (panel) panel.classList.add('hidden');
+      const eyeBtn = document.getElementById('tzEyeBtn');
+      if (eyeBtn) eyeBtn.classList.remove('active');
+      // Restore live times
+      const list = tzLoad();
+      list.forEach((item, i) => {
+        const timeEl = document.getElementById(`tz-t-${i}`);
+        if (timeEl) timeEl.textContent = tzGetTime(item.tz);
+        const chip = timeEl?.closest('.tz-chip');
+        chip?.classList.remove('tz-preview-mode');
+      });
+    }
+
     function tzRenderChips() {
       const row = document.getElementById('tzRow');
       if (!row) return;
       const list = tzLoad();
       row.innerHTML = list.map((item, i) => {
-        const time      = tzGetTime(item.tz);
+        const time      = _tzPreviewTime && _tzPreviewTz ? tzConvertTime(_tzPreviewTz, item.tz, _tzPreviewTime) : tzGetTime(item.tz);
         const dayOffset = tzDayOffset(item.tz);
         const { abbr, offset } = tzGetInfo(item.tz);
         const tzMeta    = abbr ? `${abbr} · ${offset}` : offset;
-        return `<div class="tz-chip">
+        const previewCls = (_tzPreviewTime && _tzPreviewTz) ? ' tz-preview-mode' : '';
+        return `<div class="tz-chip${previewCls}">
           <button class="tz-remove" onclick="tzRemove(${i})" title="Remove">×</button>
           <div class="tz-time" id="tz-t-${i}">${time}</div>
           <div class="tz-label">${esc(item.label)}</div>
@@ -4824,15 +4932,26 @@
       }).join('') + `
         <div class="tz-add-wrap">
           <button class="tz-add-btn" onclick="tzTogglePopup(event)" title="Add timezone">＋</button>
+          <button class="tz-eye-btn${_tzPreviewTime && _tzPreviewTz ? ' active' : ''}" id="tzEyeBtn" onclick="tzTogglePreviewPanel(event)" title="Preview a time across zones">👁</button>
           <div class="tz-popup hidden" id="tzPopup">
             <input class="tz-popup-search" id="tzSearch" type="text" placeholder="Search city…" oninput="tzFilterList(this.value)">
             <div class="tz-popup-list" id="tzPopupList"></div>
+          </div>
+          <div class="tz-preview-panel hidden" id="tzPreviewPanel">
+            <div class="tz-preview-label">Preview a time</div>
+            <input type="time" id="tzPreviewTimeInput" value="${_tzPreviewTime}" oninput="tzUpdatePreview()" placeholder="16:00">
+            <div class="tz-preview-label" style="margin-top:4px">Reference timezone</div>
+            <select id="tzPreviewTzSelect" onchange="_tzPreviewTz=this.value;tzUpdatePreview()">
+              ${list.map(item => `<option value="${item.tz}" ${item.tz === _tzPreviewTz ? 'selected' : ''}>${esc(item.label)}</option>`).join('')}
+            </select>
+            <button class="tz-preview-clear" onclick="tzClearPreview()">✕ Clear preview</button>
           </div>
         </div>`;
       tzFillPopupList('');
     }
 
     function tzTick() {
+      if (_tzPreviewTime && _tzPreviewTz) return; // frozen in preview mode
       const list = tzLoad();
       list.forEach((item, i) => {
         const el = document.getElementById(`tz-t-${i}`);
@@ -4924,12 +5043,14 @@
       tzRenderChips();
     }
 
-    // Close popup on outside click
+    // Close popups on outside click
     document.addEventListener('click', e => {
+      const wrap = document.querySelector('.tz-add-wrap');
+      if (!wrap || wrap.contains(e.target)) return;
       const popup = document.getElementById('tzPopup');
-      if (popup && !popup.closest('.tz-add-wrap').contains(e.target)) {
-        popup.classList.add('hidden');
-      }
+      if (popup) popup.classList.add('hidden');
+      const panel = document.getElementById('tzPreviewPanel');
+      if (panel) panel.classList.add('hidden');
     });
     /* ── End Timezone Clocks ── */
 
