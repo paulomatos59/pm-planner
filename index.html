@@ -1770,7 +1770,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.19</div>
+      <div class="sidebar-version">v1.12.20</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -12215,9 +12215,12 @@ const renderers = {
     ============================== */
     let _draftTimer = null;
 
+    let _activeDraftType = null; // track which modal is open for beforeunload
     function scheduleDraftSave(type) {
+      _activeDraftType = type;
+      _saveDraft(type);            // save immediately on every keystroke
       clearTimeout(_draftTimer);
-      _draftTimer = setTimeout(() => _saveDraft(type), 1500);
+      _draftTimer = setTimeout(() => _saveDraft(type), 500); // also debounced update
     }
 
     function _saveDraft(type) {
@@ -12276,15 +12279,21 @@ const renderers = {
     function _clearDraft(type) {
       clearTimeout(_draftTimer);
       localStorage.removeItem('dp_draft_' + type);
+      if (_activeDraftType === type) _activeDraftType = null;
     }
 
-    function _showDraftBadge(type, msg) {
+    function _showDraftBadge(type, msg, persistent) {
       const el = document.getElementById(type + 'DraftBadge');
       if (!el) return;
       el.textContent = msg;
       el.classList.add('visible');
       clearTimeout(el._hideTimer);
-      el._hideTimer = setTimeout(() => el.classList.remove('visible'), 2500);
+      if (persistent) {
+        // Add a dismiss × button so user can clear it manually
+        el.innerHTML = `${msg} <span onclick="this.parentElement.classList.remove('visible')" style="cursor:pointer;margin-left:6px;opacity:0.7">✕</span>`;
+      } else {
+        el._hideTimer = setTimeout(() => el.classList.remove('visible'), 2500);
+      }
     }
 
     function _checkAndRestoreDraft(type, currentId) {
@@ -12327,7 +12336,7 @@ const renderers = {
           if (d.title)   document.getElementById('noteTitle').value      = d.title;
           if (d.content) document.getElementById('noteContent').innerHTML = d.content;
         }
-        _showDraftBadge(type, '♻ Draft restored');
+        _showDraftBadge(type, '♻ Draft restored — your previous text is back', true);
       } catch(e) {}
     }
 
@@ -14191,7 +14200,11 @@ const renderers = {
     }
 
     // Persist focus note before page unloads (belt-and-suspenders safety net)
-    window.addEventListener('beforeunload', () => { localStorage.setItem('dp_focus', focusNote); });
+    window.addEventListener('beforeunload', () => {
+      localStorage.setItem('dp_focus', focusNote);
+      // Emergency save: flush any pending draft immediately on window close
+      if (_activeDraftType) { clearTimeout(_draftTimer); _saveDraft(_activeDraftType); }
+    });
 
     checkPopupMode();
     applySectionStates();
