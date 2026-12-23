@@ -1770,7 +1770,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.21</div>
+      <div class="sidebar-version">v1.12.22</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -5312,11 +5312,29 @@ const renderers = {
       const open          = tasks.filter(t => t.status !== 'Done');
       const overdueList   = open.filter(t => isOverdue(t) && !['timeoff','corporate'].includes(t.taskType) && !t.parentId);
       const COMM_DONE_STATUSES = ['Done', 'Not Done', 'Not Attended', 'Canceled'];
-      const overdueComms  = comms.filter(c =>
+      const _nonRecurOverdueComms = comms.filter(c =>
         c.date && c.date < today &&
         !COMM_DONE_STATUSES.includes(c.status) &&
-        !c.recurrence?.freq  // skip recurring series (handled per-occurrence)
-      ).sort((a, b) => (a.date < b.date ? -1 : 1));
+        !c.recurrence?.freq
+      );
+      // Recurring: find past occurrences not yet resolved (look back 60 days)
+      const _recurOdComms = [];
+      const _odLookBack = new Date(Date.now() - 60*86400000).toISOString().slice(0,10);
+      comms.filter(c => c.recurrence?.freq).forEach(c => {
+        const occs = getAllOccurrences(c, 'date', today);
+        const ovr  = c.dateOverrides || {};
+        occs.forEach(orig => {
+          const actual = ovr[orig] || orig;
+          if (actual < today && actual >= _odLookBack) {
+            const done  = !!(c.completedOccurrences?.[actual]);
+            const notDone = !!(c.notDoneOccurrences?.[actual]);
+            const notAtt  = !!(c.notAttendedOccurrences?.[actual]);
+            if (!done && !notDone && !notAtt) _recurOdComms.push({ ...c, date: actual });
+          }
+        });
+      });
+      const overdueComms = [..._nonRecurOverdueComms, ..._recurOdComms]
+        .sort((a, b) => (a.date < b.date ? -1 : 1));
       const todayList     = open.filter(t => isTaskActiveOn(t, today) && !['timeoff','corporate'].includes(t.taskType));
       const weekList      = open.filter(t => t.dueDate >= monStr && t.dueDate <= sunStr);
       const blockedList   = open.filter(t => t.status === 'Blocked');
@@ -8459,15 +8477,59 @@ const renderers = {
        OVERDUE VIEW
     ============================== */
     function renderOverdue() {
+      const COMM_DONE_STATUSES_OD = ['Done', 'Not Done', 'Not Attended', 'Canceled'];
       const list = tasks.filter(t => isOverdue(t) && !['timeoff','corporate'].includes(t.taskType) && !t.parentId).sort((a,b) => {
         if (a.dueDate < b.dueDate) return -1;
         if (a.dueDate > b.dueDate) return 1;
         return priorityOrder(a) - priorityOrder(b);
       });
-      let html = `<div class="view-header"><div><div class="view-title">🚨 Overdue</div><div class="view-subtitle">${list.length} task${list.length!==1?'s':''} need attention</div></div></div>`;
-      html += list.length === 0
-        ? `<div class="empty-state"><div class="icon">🎉</div><h3>No overdue tasks!</h3><p>You're all caught up.</p></div>`
-        : `<div class="task-list">${list.map(taskCardWithSubs).join('')}</div>`;
+      // Non-recurring overdue comms
+      const odCommsNonRecur = comms.filter(c =>
+        c.date && c.date < today &&
+        !COMM_DONE_STATUSES_OD.includes(c.status) &&
+        !c.recurrence?.freq
+      );
+      // Recurring: past occurrences not resolved (60 day lookback)
+      const odCommsRecur = [];
+      const _odLB = new Date(Date.now() - 60*86400000).toISOString().slice(0,10);
+      comms.filter(c => c.recurrence?.freq).forEach(c => {
+        const occs = getAllOccurrences(c, 'date', today);
+        const ovr  = c.dateOverrides || {};
+        occs.forEach(orig => {
+          const actual = ovr[orig] || orig;
+          if (actual < today && actual >= _odLB) {
+            if (!c.completedOccurrences?.[actual] && !c.notDoneOccurrences?.[actual] && !c.notAttendedOccurrences?.[actual])
+              odCommsRecur.push({ ...c, date: actual });
+          }
+        });
+      });
+      const odComms = [...odCommsNonRecur, ...odCommsRecur].sort((a,b) => (a.date < b.date ? -1 : 1));
+      const total = list.length + odComms.length;
+      let html = `<div class="view-header"><div><div class="view-title">🚨 Overdue</div><div class="view-subtitle">${total} item${total!==1?'s':''} need attention</div></div></div>`;
+      if (total === 0) {
+        html += `<div class="empty-state"><div class="icon">🎉</div><h3>No overdue tasks!</h3><p>You're all caught up.</p></div>`;
+      } else {
+        if (odComms.length > 0) {
+          html += `<div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;padding:8px 2px 4px">📅 Meetings</div>`;
+          html += `<div class="task-list" style="margin-bottom:16px">${odComms.map(c => {
+            const proj = c.projectId ? projects.find(p => p.id === c.projectId) : null;
+            return `<div class="task-card" onclick="openCommModal('${c.id}')" style="cursor:pointer">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span style="font-size:16px">🤝</span>
+                <div style="flex:1;min-width:0">
+                  <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.title)}</div>
+                  <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${formatDue(c.date)}${proj ? ' · ' + esc(proj.name) : ''}</div>
+                </div>
+                <span style="font-size:11px;background:var(--danger-soft,#fee2e2);color:var(--danger);border-radius:4px;padding:2px 7px;white-space:nowrap">${c.status || 'Planned'}</span>
+              </div>
+            </div>`;
+          }).join('')}</div>`;
+        }
+        if (list.length > 0) {
+          if (odComms.length > 0) html += `<div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;padding:4px 2px 4px">📋 Tasks</div>`;
+          html += `<div class="task-list">${list.map(taskCardWithSubs).join('')}</div>`;
+        }
+      }
       return html;
     }
 
