@@ -1770,7 +1770,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.22</div>
+      <div class="sidebar-version">v1.12.23</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -5731,7 +5731,7 @@ const renderers = {
                 ${overdueComms.slice(0,3).map(c => {
                   const proj = c.projectId ? projects.find(p => p.id === c.projectId) : null;
                   return `<div class="summary-task-item" onclick="openCommModal('${c.id}')" title="${esc(c.title)}">
-                    <div class="s-task-dot" style="background:var(--danger);flex-shrink:0">📅</div>
+                    <div class="s-task-dot" style="background:var(--danger);flex-shrink:0"></div>
                     <div style="flex:1;min-width:0">
                       <div class="summary-task-title" style="color:var(--danger)">${esc(c.title)}</div>
                       <div style="font-size:11px;color:var(--text-muted);margin-top:1px">${c.status}${proj ? ' · ' + esc(proj.name) : ''}</div>
