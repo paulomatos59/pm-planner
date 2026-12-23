@@ -1770,7 +1770,7 @@
         </div>
       </div>
 
-      <div class="sidebar-version">v1.12.23</div>
+      <div class="sidebar-version">v1.12.24</div>
     </nav>
 
     <!-- ── Main content ── -->
@@ -11964,7 +11964,7 @@ const renderers = {
       let upcomingHtml = upcomingRows.map(d => occRowHtml(d)).join('');
       if (!upcomingHtml) upcomingHtml = `<div style="padding:12px 6px;font-size:13px;color:var(--text-muted)">No upcoming occurrences.</div>`;
 
-      let historyHtml = historyRows.map(d => occRowHtml(d)).join('');
+      let historyHtml = [...historyRows].reverse().map(d => occRowHtml(d)).join('');
       if (!historyHtml) historyHtml = `<div style="padding:12px 6px;font-size:13px;color:var(--text-muted)">No past occurrences.</div>`;
 
       return { upcomingHtml, historyHtml, upcomingCount: upcomingRows.length, historyCount: historyRows.length, total: allOccs.length };
